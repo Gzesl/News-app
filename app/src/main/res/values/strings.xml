@@ -1,0 +1,56 @@
+<resources>
+    <string name="app_name">نبض</string>
+    <string name="nav_discover">اكتشف</string>
+    <string name="nav_briefing">ملخص اليوم</string>
+    <string name="nav_assistant">المساعد الذكي</string>
+    <string name="nav_interests">اهتماماتي</string>
+
+    <string name="discover_subtitle">خلاصتك الإخبارية الذكية حسب اهتماماتك</string>
+    <string name="all_topics">الكل</string>
+    <string name="unread_only">غير مقروء</string>
+    <string name="read_badge">مقروء</string>
+    <string name="read_article">قراءة الخبر</string>
+    <string name="ask_ai_about_story">اسأل الذكاء الاصطناعي عن هذا الخبر</string>
+    <string name="ai_summary_label">ملخص ذكي</string>
+    <string name="summarize_with_ai">تلخيص بالذكاء الاصطناعي</string>
+    <string name="add_api_key_prompt">أضف مفتاح Gemini المجاني من تبويب «اهتماماتي» لتفعيل الملخصات الذكية</string>
+    <string name="go_to_settings">الانتقال للإعدادات</string>
+    <string name="refresh_news">تحديث الأخبار</string>
+    <string name="no_articles_title">لا توجد أخبار مطابقة حالياً</string>
+    <string name="no_articles_subtitle">اسحب للأسفل لتحديث الخلاصة أو أضف مواضيع جديدة من تبويب اهتماماتي</string>
+
+    <string name="briefing_title">ملخص اليوم</string>
+    <string name="briefing_subtitle">تقرير تنفيذي ذكي لأهم أخبار آخر ٢٤ ساعة</string>
+    <string name="generate_briefing_cta">توليد ملخص اليوم الذكي</string>
+    <string name="regenerate_briefing_cta">تحديث الملخص الذكي</string>
+    <string name="briefing_empty_hint">اضغط الزر أعلاه لتجميع وتلخيص أبرز الأخبار الملتقطة خلال ٢٤ ساعة حسب كل موضوع.</string>
+
+    <string name="assistant_title">المساعد الذكي</string>
+    <string name="assistant_subtitle">محادثة فورية مع Gemini بسياق أخبار اليوم</string>
+    <string name="assistant_input_hint">اسأل عن أي خبر أو اطلب تحليلاً...</string>
+    <string name="send_message">إرسال</string>
+    <string name="clear_chat">مسح المحادثة</string>
+    <string name="focused_article_label">الخبر المحدد للنقاش</string>
+    <string name="clear_focus">إلغاء التحديد</string>
+
+    <string name="interests_title">اهتماماتي</string>
+    <string name="interests_subtitle">تخصيص المواضيع، الفلاتر، ومفتاح الذكاء الاصطناعي</string>
+    <string name="favorite_topics_title">المواضيع المفضلة</string>
+    <string name="add_topic_hint">أضف موضوعاً (مثل: الذكاء الاصطناعي، الاقتصاد)</string>
+    <string name="muted_keywords_title">الكلمات المكتومة</string>
+    <string name="add_muted_hint">أضف كلمة لحجب أخبارها...</string>
+    <string name="language_sources_title">لغة ومصادر الأخبار</string>
+    <string name="lang_both">العربية والإنجليزية</string>
+    <string name="lang_arabic">العربية فقط</string>
+    <string name="lang_english">الإنجليزية فقط</string>
+    <string name="gemini_key_section_title">مفتاح Gemini API المجاني</string>
+    <string name="gemini_key_desc">يُحفظ المفتاح مشفراً محلياً باستخدام Android Keystore و DataStore ولا يُرسل لأي جهة خارجية.</string>
+    <string name="gemini_key_hint">ألصق مفتاح AIza... هنا</string>
+    <string name="save_key">حفظ بأمان</string>
+    <string name="verify_key">اختبار المفتاح</string>
+    <string name="clear_key">حذف المفتاح</string>
+    <string name="get_free_key">الحصول على مفتاح مجاني</string>
+    <string name="clear_cache">مسح ذاكرة الأخبار المؤقتة</string>
+    <string name="open_in_browser">فتح في المتصفح</string>
+    <string name="close_reader">إغلاق القارئ</string>
+</resources>

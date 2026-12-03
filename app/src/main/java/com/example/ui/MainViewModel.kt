@@ -1,0 +1,453 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.ArticleEntity
+import com.example.data.local.NabdhDatabase
+import com.example.data.preferences.NewsLanguage
+import com.example.data.preferences.SecurePreferencesRepository
+import com.example.data.remote.ChatHistoryTurn
+import com.example.data.repository.CachedBriefing
+import com.example.data.repository.NewsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class MainTab {
+    DISCOVER,
+    BRIEFING,
+    ASSISTANT,
+    INTERESTS
+}
+
+sealed interface BriefingUiState {
+    data object Idle : BriefingUiState
+    data object Loading : BriefingUiState
+    data class Ready(val briefing: CachedBriefing) : BriefingUiState
+    data class Error(val message: String, val previous: CachedBriefing? = null) : BriefingUiState
+}
+
+sealed interface KeyStatusUi {
+    data object Idle : KeyStatusUi
+    data object Working : KeyStatusUi
+    data class Success(val message: String) : KeyStatusUi
+    data class Error(val message: String) : KeyStatusUi
+}
+
+data class ChatMessageUi(
+    val id: String,
+    val isUser: Boolean,
+    val text: String,
+    val timestampMillis: Long = System.currentTimeMillis()
+)
+
+data class NabdhUiState(
+    val currentTab: MainTab = MainTab.DISCOVER,
+    val articles: List<ArticleEntity> = emptyList(),
+    val selectedTopicFilter: String? = null,
+    val unreadOnly: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val summarizingArticleIds: Set<String> = emptySet(),
+    val feedError: String? = null,
+    val briefingState: BriefingUiState = BriefingUiState.Idle,
+    val chatMessages: List<ChatMessageUi> = emptyList(),
+    val focusedArticle: ArticleEntity? = null,
+    val isAssistantTyping: Boolean = false,
+    val assistantError: String? = null,
+    val favoriteTopics: List<String> = emptyList(),
+    val mutedKeywords: List<String> = emptyList(),
+    val preferredLanguage: NewsLanguage = NewsLanguage.BOTH,
+    val hasApiKey: Boolean = false,
+    val maskedApiKey: String? = null,
+    val totalCachedArticles: Int = 0,
+    val keyStatus: KeyStatusUi = KeyStatusUi.Idle,
+    val readerArticle: ArticleEntity? = null
+)
+
+class MainViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val database = NabdhDatabase.getInstance(application)
+    private val preferences = SecurePreferencesRepository(application)
+    private val repository = NewsRepository(
+        articleDao = database.articleDao(),
+        preferences = preferences
+    )
+
+    private val _currentTab = MutableStateFlow(MainTab.DISCOVER)
+    private val _selectedTopicFilter = MutableStateFlow<String?>(null)
+    private val _unreadOnly = MutableStateFlow(false)
+    private val _isRefreshing = MutableStateFlow(false)
+    private val _summarizingIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _feedError = MutableStateFlow<String?>(null)
+
+    private val _isBriefingLoading = MutableStateFlow(false)
+    private val _briefingError = MutableStateFlow<String?>(null)
+
+    private val _chatMessages = MutableStateFlow<List<ChatMessageUi>>(
+        listOf(
+            ChatMessageUi(
+                id = "welcome",
+                isUser = false,
+                text = "أهلاً بك في «نبض». أنا على اطلاع دائم بجميع أخبار اليوم الملتقطة في خلاصتك. اسألني عن أي خبر أو اطلب تحليلاً لأي موضوع!"
+            )
+        )
+    )
+    private val _focusedArticle = MutableStateFlow<ArticleEntity?>(null)
+    private val _isAssistantTyping = MutableStateFlow(false)
+    private val _assistantError = MutableStateFlow<String?>(null)
+    private val _keyStatus = MutableStateFlow<KeyStatusUi>(KeyStatusUi.Idle)
+    private val _readerArticle = MutableStateFlow<ArticleEntity?>(null)
+
+    private val feedUiFlow = combine(
+        repository.filteredArticles,
+        _selectedTopicFilter,
+        _unreadOnly,
+        _isRefreshing,
+        _summarizingIds
+    ) { articles, topicFilter, unreadOnly, isRefreshing, summarizingIds ->
+        val filtered = articles.filter { article ->
+            val topicOk = topicFilter == null || article.topic.equals(topicFilter, ignoreCase = true)
+            val unreadOk = !unreadOnly || !article.isRead
+            topicOk && unreadOk
+        }
+        FeedSlice(filtered, topicFilter, unreadOnly, isRefreshing, summarizingIds)
+    }
+
+    private val prefsFlow = combine(
+        repository.favoriteTopics,
+        repository.mutedKeywords,
+        repository.preferredLanguage,
+        repository.hasApiKey,
+        repository.maskedApiKey
+    ) { topics, muted, lang, hasKey, masked ->
+        PrefsSlice(topics, muted, lang, hasKey, masked)
+    }
+
+    private val briefingUiFlow = combine(
+        repository.latestBriefing,
+        _isBriefingLoading,
+        _briefingError
+    ) { cached, loading, error ->
+        when {
+            loading -> BriefingUiState.Loading
+            error != null -> BriefingUiState.Error(error, cached)
+            cached != null -> BriefingUiState.Ready(cached)
+            else -> BriefingUiState.Idle
+        }
+    }
+
+    private val assistantUiFlow = combine(
+        _chatMessages,
+        _focusedArticle,
+        _isAssistantTyping,
+        _assistantError
+    ) { msgs, focused, typing, error ->
+        AssistantSlice(msgs, focused, typing, error)
+    }
+
+    private val metaUiFlow = combine(
+        _currentTab,
+        _feedError,
+        repository.articleCount,
+        _keyStatus,
+        _readerArticle
+    ) { tab, feedErr, count, keyStatus, reader ->
+        MetaSlice(tab, feedErr, count, keyStatus, reader)
+    }
+
+    val uiState: StateFlow<NabdhUiState> = combine(
+        feedUiFlow,
+        prefsFlow,
+        briefingUiFlow,
+        assistantUiFlow,
+        metaUiFlow
+    ) { feed, prefs, briefing, assistant, meta ->
+        NabdhUiState(
+            currentTab = meta.tab,
+            articles = feed.articles,
+            selectedTopicFilter = feed.topicFilter,
+            unreadOnly = feed.unreadOnly,
+            isRefreshing = feed.isRefreshing,
+            summarizingArticleIds = feed.summarizingIds,
+            feedError = meta.feedError,
+            briefingState = briefing,
+            chatMessages = assistant.messages,
+            focusedArticle = assistant.focusedArticle,
+            isAssistantTyping = assistant.isTyping,
+            assistantError = assistant.error,
+            favoriteTopics = prefs.topics,
+            mutedKeywords = prefs.muted,
+            preferredLanguage = prefs.lang,
+            hasApiKey = prefs.hasKey,
+            maskedApiKey = prefs.maskedKey,
+            totalCachedArticles = meta.articleCount,
+            keyStatus = meta.keyStatus,
+            readerArticle = meta.readerArticle
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = NabdhUiState()
+    )
+
+    init {
+        refreshFeed()
+    }
+
+    fun selectTab(tab: MainTab) {
+        _currentTab.value = tab
+    }
+
+    fun selectTopicFilter(topic: String?) {
+        _selectedTopicFilter.value = topic
+    }
+
+    fun toggleUnreadOnly() {
+        _unreadOnly.update { !it }
+    }
+
+    fun dismissFeedError() {
+        _feedError.value = null
+    }
+
+    fun refreshFeed() {
+        if (_isRefreshing.value) return
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            _feedError.value = null
+            val result = repository.refreshNewsAndSummarize(summarizeNew = true)
+            if (result.isFailure) {
+                _feedError.value = "تعذر تحديث الأخبار الآن. تحقق من الاتصال بالإنترنت."
+            }
+            _isRefreshing.value = false
+        }
+    }
+
+    fun summarizeArticle(article: ArticleEntity) {
+        if (_summarizingIds.value.contains(article.id)) return
+        viewModelScope.launch {
+            _summarizingIds.update { it + article.id }
+            val result = repository.summarizeSingleArticle(article)
+            if (result.isFailure) {
+                _feedError.value = result.exceptionOrNull()?.message
+            }
+            _summarizingIds.update { it - article.id }
+        }
+    }
+
+    fun openArticleReader(article: ArticleEntity) {
+        _readerArticle.value = article
+        viewModelScope.launch {
+            repository.markAsRead(article.id)
+        }
+    }
+
+    fun closeArticleReader() {
+        _readerArticle.value = null
+    }
+
+    fun askAiAboutArticle(article: ArticleEntity) {
+        _focusedArticle.value = article
+        _assistantError.value = null
+        _chatMessages.update { current ->
+            val contextNotice = ChatMessageUi(
+                id = "ctx_${article.id}_${System.currentTimeMillis()}",
+                isUser = false,
+                text = "تم تحميل سياق الخبر: «${article.title}» (${article.source}). اسألني أي سؤال عنه أو اختر أحد الاقتراحات أدناه!"
+            )
+            current + contextNotice
+        }
+        _currentTab.value = MainTab.ASSISTANT
+    }
+
+    fun clearFocusedArticle() {
+        _focusedArticle.value = null
+    }
+
+    fun generateDailyBriefing() {
+        if (_isBriefingLoading.value) return
+        viewModelScope.launch {
+            _isBriefingLoading.value = true
+            _briefingError.value = null
+            val result = repository.generateDailyBriefing()
+            if (result.isFailure) {
+                _briefingError.value = result.exceptionOrNull()?.message ?: "تعذر توليد ملخص اليوم."
+            }
+            _isBriefingLoading.value = false
+        }
+    }
+
+    fun sendChatMessage(rawText: String) {
+        val text = rawText.trim()
+        if (text.isEmpty() || _isAssistantTyping.value) return
+
+        val userTurn = ChatMessageUi(
+            id = "u_${System.currentTimeMillis()}",
+            isUser = true,
+            text = text
+        )
+        val historyTurns = _chatMessages.value
+            .filter { it.id != "welcome" && !it.id.startsWith("ctx_") }
+            .map { ChatHistoryTurn(role = if (it.isUser) "user" else "model", text = it.text) }
+
+        _chatMessages.update { it + userTurn }
+        _isAssistantTyping.value = true
+        _assistantError.value = null
+
+        viewModelScope.launch {
+            val result = repository.sendAssistantMessage(
+                userMessage = text,
+                history = historyTurns,
+                focusedArticle = _focusedArticle.value
+            )
+            if (result.isSuccess) {
+                val reply = result.getOrThrow()
+                _chatMessages.update {
+                    it + ChatMessageUi(
+                        id = "m_${System.currentTimeMillis()}",
+                        isUser = false,
+                        text = reply
+                    )
+                }
+            } else {
+                _assistantError.value = result.exceptionOrNull()?.message ?: "حدث خطأ أثناء الاتصال بالمساعد."
+            }
+            _isAssistantTyping.value = false
+        }
+    }
+
+    fun clearChat() {
+        _focusedArticle.value = null
+        _assistantError.value = null
+        _chatMessages.value = listOf(
+            ChatMessageUi(
+                id = "welcome_${System.currentTimeMillis()}",
+                isUser = false,
+                text = "تم بدء محادثة جديدة. كيف يمكنني مساعدتك في أخبار اليوم؟"
+            )
+        )
+    }
+
+    fun addTopic(topic: String) {
+        viewModelScope.launch {
+            repository.addTopic(topic)
+            refreshFeed()
+        }
+    }
+
+    fun removeTopic(topic: String) {
+        viewModelScope.launch {
+            if (_selectedTopicFilter.value.equals(topic, ignoreCase = true)) {
+                _selectedTopicFilter.value = null
+            }
+            repository.removeTopic(topic)
+        }
+    }
+
+    fun addMutedKeyword(keyword: String) {
+        viewModelScope.launch {
+            repository.addMutedKeyword(keyword)
+        }
+    }
+
+    fun removeMutedKeyword(keyword: String) {
+        viewModelScope.launch {
+            repository.removeMutedKeyword(keyword)
+        }
+    }
+
+    fun setPreferredLanguage(language: NewsLanguage) {
+        viewModelScope.launch {
+            repository.setPreferredLanguage(language)
+            refreshFeed()
+        }
+    }
+
+    fun saveApiKey(rawKey: String) {
+        val clean = rawKey.trim()
+        if (clean.isEmpty()) {
+            _keyStatus.value = KeyStatusUi.Error("الرجاء إدخال مفتاح Gemini API أولاً.")
+            return
+        }
+        viewModelScope.launch {
+            _keyStatus.value = KeyStatusUi.Working
+            repository.saveGeminiApiKey(clean)
+            _keyStatus.value = KeyStatusUi.Success("تم حفظ المفتاح مشفراً بأمان. جاري تلخيص الأخبار...")
+            refreshFeed()
+        }
+    }
+
+    fun verifyAndSaveApiKey(rawKey: String) {
+        val clean = rawKey.trim()
+        if (clean.isEmpty()) {
+            _keyStatus.value = KeyStatusUi.Error("أدخل المفتاح لاختباره.")
+            return
+        }
+        viewModelScope.launch {
+            _keyStatus.value = KeyStatusUi.Working
+            val res = repository.verifyGeminiApiKey(clean)
+            if (res.isSuccess) {
+                repository.saveGeminiApiKey(clean)
+                _keyStatus.value = KeyStatusUi.Success("المفتاح صالح وتم حفظه مشفراً بنجاح!")
+                refreshFeed()
+            } else {
+                _keyStatus.value = KeyStatusUi.Error(res.exceptionOrNull()?.message ?: "فشل التحقق من المفتاح.")
+            }
+        }
+    }
+
+    fun clearApiKey() {
+        viewModelScope.launch {
+            repository.clearGeminiApiKey()
+            _keyStatus.value = KeyStatusUi.Success("تم حذف المفتاح من الجهاز.")
+        }
+    }
+
+    fun resetKeyStatus() {
+        _keyStatus.value = KeyStatusUi.Idle
+    }
+
+    fun clearCache() {
+        viewModelScope.launch {
+            repository.clearCache()
+            refreshFeed()
+        }
+    }
+
+    private data class FeedSlice(
+        val articles: List<ArticleEntity>,
+        val topicFilter: String?,
+        val unreadOnly: Boolean,
+        val isRefreshing: Boolean,
+        val summarizingIds: Set<String>
+    )
+
+    private data class PrefsSlice(
+        val topics: List<String>,
+        val muted: List<String>,
+        val lang: NewsLanguage,
+        val hasKey: Boolean,
+        val maskedKey: String?
+    )
+
+    private data class AssistantSlice(
+        val messages: List<ChatMessageUi>,
+        val focusedArticle: ArticleEntity?,
+        val isTyping: Boolean,
+        val error: String?
+    )
+
+    private data class MetaSlice(
+        val tab: MainTab,
+        val feedError: String?,
+        val articleCount: Int,
+        val keyStatus: KeyStatusUi,
+        val readerArticle: ArticleEntity?
+    )
+}
