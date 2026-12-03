@@ -28,10 +28,19 @@ jobs:
         run: chmod +x gradlew
 
       # app/build.gradle.kts signs debug builds with ./debug.keystore, which is
-      # gitignored (AI Studio injects it). Generate a standard debug keystore on CI.
-      - name: Generate debug keystore
+      # gitignored (AI Studio injects it). Restore the permanent keystore from the
+      # DEBUG_KEYSTORE_BASE64 secret so every build has the same signature; only
+      # when the secret is empty, fall back to a temporary keystore.
+      - name: Prepare debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
-          if [ ! -f debug.keystore ]; then
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "Using permanent debug keystore from secrets.DEBUG_KEYSTORE_BASE64"
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+          else
+            echo "::warning::DEBUG_KEYSTORE_BASE64 secret is empty; generating a temporary debug keystore (APK signature will change every build)."
+            rm -f debug.keystore
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android -keypass android \
