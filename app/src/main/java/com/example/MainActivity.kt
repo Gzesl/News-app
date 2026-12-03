@@ -1,0 +1,312 @@
+package com.example
+
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.ui.MainTab
+import com.example.ui.MainViewModel
+import com.example.ui.NabdhUiState
+import com.example.ui.components.ArticleReaderDialog
+import com.example.ui.screens.AiAssistantScreen
+import com.example.ui.screens.DailyBriefingScreen
+import com.example.ui.screens.DiscoverScreen
+import com.example.ui.screens.InterestsSettingsScreen
+import com.example.ui.theme.AmoledBlack
+import com.example.ui.theme.NabdhTheme
+import com.example.ui.theme.OneUiBlueBright
+import com.example.ui.theme.OneUiBlueContainer
+import com.example.ui.theme.OneUiCardDark
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextSecondary
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.BLACK),
+            navigationBarStyle = SystemBarStyle.dark(Color.BLACK)
+        )
+        setContent {
+            NabdhTheme {
+                NabdhApp()
+            }
+        }
+    }
+}
+
+private data class NavTabItem(
+    val tab: MainTab,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+)
+
+private val NAV_TABS = listOf(
+    NavTabItem(
+        tab = MainTab.DISCOVER,
+        labelRes = R.string.nav_discover,
+        selectedIcon = Icons.Rounded.Explore,
+        unselectedIcon = Icons.Outlined.Explore,
+        testTag = "nav_tab_discover"
+    ),
+    NavTabItem(
+        tab = MainTab.BRIEFING,
+        labelRes = R.string.nav_briefing,
+        selectedIcon = Icons.Rounded.AutoAwesome,
+        unselectedIcon = Icons.Outlined.AutoAwesome,
+        testTag = "nav_tab_briefing"
+    ),
+    NavTabItem(
+        tab = MainTab.ASSISTANT,
+        labelRes = R.string.nav_assistant,
+        selectedIcon = Icons.Rounded.Forum,
+        unselectedIcon = Icons.Outlined.Forum,
+        testTag = "nav_tab_assistant"
+    ),
+    NavTabItem(
+        tab = MainTab.INTERESTS,
+        labelRes = R.string.nav_interests,
+        selectedIcon = Icons.Rounded.Tune,
+        unselectedIcon = Icons.Outlined.Tune,
+        testTag = "nav_tab_interests"
+    )
+)
+
+@Composable
+fun NabdhApp(
+    viewModel: MainViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (uiState.currentTab != MainTab.DISCOVER) {
+        BackHandler {
+            viewModel.selectTab(MainTab.DISCOVER)
+        }
+    }
+
+    uiState.readerArticle?.let { article ->
+        ArticleReaderDialog(
+            article = article,
+            onClose = { viewModel.closeArticleReader() },
+            onAskAi = { viewModel.askAiAboutArticle(it) }
+        )
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AmoledBlack)
+    ) {
+        val useRail = maxWidth >= 680.dp
+
+        if (useRail) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                NavigationRail(
+                    containerColor = OneUiCardDark,
+                    modifier = Modifier.fillMaxHeight()
+                ) {
+                    NAV_TABS.forEach { item ->
+                        val selected = uiState.currentTab == item.tab
+                        val label = stringResource(item.labelRes)
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = { viewModel.selectTab(item.tab) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                    contentDescription = label
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1
+                                )
+                            },
+                            colors = NavigationRailItemDefaults.colors(
+                                selectedIconColor = OneUiBlueBright,
+                                selectedTextColor = OneUiBlueBright,
+                                indicatorColor = OneUiBlueContainer,
+                                unselectedIconColor = TextMuted,
+                                unselectedTextColor = TextSecondary
+                            ),
+                            modifier = Modifier.testTag(item.testTag)
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    NabdhScreenContent(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        modifier = Modifier
+                            .widthIn(max = 680.dp)
+                            .fillMaxSize()
+                    )
+                }
+            }
+        } else {
+            Scaffold(
+                containerColor = AmoledBlack,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                bottomBar = {
+                    Surface(
+                        color = OneUiCardDark,
+                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                        tonalElevation = 0.dp
+                    ) {
+                        NavigationBar(
+                            containerColor = OneUiCardDark,
+                            modifier = Modifier.navigationBarsPadding()
+                        ) {
+                            NAV_TABS.forEach { item ->
+                                val selected = uiState.currentTab == item.tab
+                                val label = stringResource(item.labelRes)
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { viewModel.selectTab(item.tab) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                            contentDescription = label
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = OneUiBlueBright,
+                                        selectedTextColor = OneUiBlueBright,
+                                        indicatorColor = OneUiBlueContainer,
+                                        unselectedIconColor = TextMuted,
+                                        unselectedTextColor = TextSecondary
+                                    ),
+                                    modifier = Modifier.testTag(item.testTag)
+                                )
+                            }
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                NabdhScreenContent(
+                    uiState = uiState,
+                    viewModel = viewModel,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NabdhScreenContent(
+    uiState: NabdhUiState,
+    viewModel: MainViewModel,
+    modifier: Modifier = Modifier
+) {
+    when (uiState.currentTab) {
+        MainTab.DISCOVER -> DiscoverScreen(
+            uiState = uiState,
+            onRefresh = viewModel::refreshFeed,
+            onSelectTopic = viewModel::selectTopicFilter,
+            onToggleUnreadOnly = viewModel::toggleUnreadOnly,
+            onReadArticle = viewModel::openArticleReader,
+            onSummarizeArticle = viewModel::summarizeArticle,
+            onAskAi = viewModel::askAiAboutArticle,
+            onGoToSettings = { viewModel.selectTab(MainTab.INTERESTS) },
+            onDismissError = viewModel::dismissFeedError,
+            modifier = modifier
+        )
+
+        MainTab.BRIEFING -> DailyBriefingScreen(
+            uiState = uiState,
+            onGenerateBriefing = viewModel::generateDailyBriefing,
+            onGoToSettings = { viewModel.selectTab(MainTab.INTERESTS) },
+            modifier = modifier
+        )
+
+        MainTab.ASSISTANT -> AiAssistantScreen(
+            uiState = uiState,
+            onSendMessage = viewModel::sendChatMessage,
+            onClearChat = viewModel::clearChat,
+            onClearFocusedArticle = viewModel::clearFocusedArticle,
+            onGoToSettings = { viewModel.selectTab(MainTab.INTERESTS) },
+            modifier = modifier
+        )
+
+        MainTab.INTERESTS -> InterestsSettingsScreen(
+            uiState = uiState,
+            onAddTopic = viewModel::addTopic,
+            onRemoveTopic = viewModel::removeTopic,
+            onAddMuted = viewModel::addMutedKeyword,
+            onRemoveMuted = viewModel::removeMutedKeyword,
+            onSelectLanguage = viewModel::setPreferredLanguage,
+            onSaveApiKey = viewModel::saveApiKey,
+            onVerifyAndSaveApiKey = viewModel::verifyAndSaveApiKey,
+            onClearApiKey = viewModel::clearApiKey,
+            onClearCache = viewModel::clearCache,
+            modifier = modifier
+        )
+    }
+}

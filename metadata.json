@@ -1,0 +1,6 @@
+{
+  "name": "نبض",
+  "description": "تطبيق أخبار ذكي بالعربية مستوحى من One UI 7 و Google Discover مع ملخصات فورية بالذكاء الاصطناعي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
