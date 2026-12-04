@@ -4,7 +4,9 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.ArticleEntity
+import com.example.data.local.CustomSourceEntity
 import com.example.data.local.NabdhDatabase
+import com.example.data.local.SourceFeedType
 import com.example.data.preferences.NewsLanguage
 import com.example.data.preferences.SecurePreferencesRepository
 import com.example.data.remote.ChatHistoryTurn
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -39,6 +42,12 @@ sealed interface KeyStatusUi {
     data class Success(val message: String) : KeyStatusUi
     data class Error(val message: String) : KeyStatusUi
 }
+
+/** Outcome of "اختبار الموقع" for one custom source. */
+data class SourceTestUi(
+    val success: Boolean,
+    val message: String
+)
 
 data class ChatMessageUi(
     val id: String,
@@ -67,8 +76,16 @@ data class NabdhUiState(
     val maskedApiKey: String? = null,
     val totalCachedArticles: Int = 0,
     val keyStatus: KeyStatusUi = KeyStatusUi.Idle,
-    val readerArticle: ArticleEntity? = null
-)
+    val readerArticle: ArticleEntity? = null,
+    val customSources: List<CustomSourceEntity> = emptyList(),
+    val sourceStatus: KeyStatusUi = KeyStatusUi.Idle,
+    val testingSourceIds: Set<Long> = emptySet(),
+    val sourceTestResults: Map<Long, SourceTestUi> = emptyMap()
+) {
+    /** Names of enabled custom sources: shown as filter chips next to the topics. */
+    val enabledSourceNames: List<String>
+        get() = customSources.filter { it.isEnabled }.map { it.name }
+}
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -76,7 +93,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val preferences = SecurePreferencesRepository(application)
     private val repository = NewsRepository(
         articleDao = database.articleDao(),
-        preferences = preferences
+        preferences = preferences,
+        customSourceDao = database.customSourceDao()
     )
 
     private val _currentTab = MutableStateFlow(MainTab.DISCOVER)
@@ -103,6 +121,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _assistantError = MutableStateFlow<String?>(null)
     private val _keyStatus = MutableStateFlow<KeyStatusUi>(KeyStatusUi.Idle)
     private val _readerArticle = MutableStateFlow<ArticleEntity?>(null)
+    private val _sourceStatus = MutableStateFlow<KeyStatusUi>(KeyStatusUi.Idle)
+    private val _testingSourceIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val _sourceTestResults = MutableStateFlow<Map<Long, SourceTestUi>>(emptyMap())
+
+    private val sourcesUiFlow = combine(
+        repository.customSources,
+        _sourceStatus,
+        _testingSourceIds,
+        _sourceTestResults
+    ) { sources, status, testing, results ->
+        SourcesSlice(sources, status, testing, results)
+    }
 
     private val feedUiFlow = combine(
         repository.filteredArticles,
@@ -120,13 +150,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val prefsFlow = combine(
-        repository.favoriteTopics,
+        combine(repository.favoriteTopics, sourcesUiFlow) { topics, sources -> topics to sources },
         repository.mutedKeywords,
         repository.preferredLanguage,
         repository.hasApiKey,
         repository.maskedApiKey
-    ) { topics, muted, lang, hasKey, masked ->
-        PrefsSlice(topics, muted, lang, hasKey, masked)
+    ) { (topics, sources), muted, lang, hasKey, masked ->
+        PrefsSlice(topics, muted, lang, hasKey, masked, sources)
     }
 
     private val briefingUiFlow = combine(
@@ -188,7 +218,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             maskedApiKey = prefs.maskedKey,
             totalCachedArticles = meta.articleCount,
             keyStatus = meta.keyStatus,
-            readerArticle = meta.readerArticle
+            readerArticle = meta.readerArticle,
+            customSources = prefs.sources.sources,
+            sourceStatus = prefs.sources.status,
+            testingSourceIds = prefs.sources.testingIds,
+            sourceTestResults = prefs.sources.testResults
         )
     }.stateIn(
         scope = viewModelScope,
@@ -413,6 +447,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _keyStatus.value = KeyStatusUi.Idle
     }
 
+    fun addCustomSource(name: String, url: String) {
+        if (url.isBlank()) {
+            _sourceStatus.value = KeyStatusUi.Error("أدخل رابط الموقع أو خلاصة RSS أولاً.")
+            return
+        }
+        if (_sourceStatus.value is KeyStatusUi.Working) return
+        viewModelScope.launch {
+            _sourceStatus.value = KeyStatusUi.Working
+            val result = repository.addCustomSource(name, url)
+            _sourceStatus.value = result.fold(
+                onSuccess = { source ->
+                    val how = when (source.type) {
+                        SourceFeedType.RSS -> "خلاصة RSS"
+                        SourceFeedType.ATOM -> "خلاصة Atom"
+                        SourceFeedType.WEBSITE -> "أخبار Google عن الموقع (لا توجد خلاصة مباشرة)"
+                    }
+                    KeyStatusUi.Success("تمت إضافة «${source.name}» عبر $how.")
+                },
+                onFailure = { KeyStatusUi.Error(it.message ?: "تعذرت إضافة الموقع.") }
+            )
+        }
+    }
+
+    fun setCustomSourceEnabled(id: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setCustomSourceEnabled(id, enabled)
+            if (enabled) refreshFeed()
+            if (!enabled && _selectedTopicFilter.value != null &&
+                repository.customSources.first().any { it.id == id && it.name.equals(_selectedTopicFilter.value, ignoreCase = true) }
+            ) {
+                _selectedTopicFilter.value = null
+            }
+        }
+    }
+
+    fun deleteCustomSource(source: CustomSourceEntity) {
+        viewModelScope.launch {
+            if (_selectedTopicFilter.value.equals(source.name, ignoreCase = true)) {
+                _selectedTopicFilter.value = null
+            }
+            repository.deleteCustomSource(source.id)
+            _sourceTestResults.update { it - source.id }
+        }
+    }
+
+    fun testCustomSource(id: Long) {
+        if (id in _testingSourceIds.value) return
+        viewModelScope.launch {
+            _testingSourceIds.update { it + id }
+            val result = repository.testCustomSource(id)
+            val test = result.fold(
+                onSuccess = { articles ->
+                    if (articles.isEmpty()) {
+                        SourceTestUi(false, "لم يُرجع الموقع أي أخبار حالياً (أو لا توجد أخبار باللغة المختارة).")
+                    } else {
+                        SourceTestUi(true, "✓ ${articles.size} خبراً — أحدثها: «${articles.first().title.take(70)}»")
+                    }
+                },
+                onFailure = { SourceTestUi(false, it.message ?: "فشل اختبار الموقع.") }
+            )
+            _sourceTestResults.update { it + (id to test) }
+            _testingSourceIds.update { it - id }
+        }
+    }
+
     fun clearCache() {
         viewModelScope.launch {
             repository.clearCache()
@@ -433,7 +532,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val muted: List<String>,
         val lang: NewsLanguage,
         val hasKey: Boolean,
-        val maskedKey: String?
+        val maskedKey: String?,
+        val sources: SourcesSlice
+    )
+
+    private data class SourcesSlice(
+        val sources: List<CustomSourceEntity>,
+        val status: KeyStatusUi,
+        val testingIds: Set<Long>,
+        val testResults: Map<Long, SourceTestUi>
     )
 
     private data class AssistantSlice(

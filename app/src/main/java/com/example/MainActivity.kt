@@ -370,6 +370,10 @@ private fun TabContent(
             onSaveGitHubToken = updateViewModel::saveToken,
             onClearGitHubToken = updateViewModel::clearToken,
             onOpenUpdateDialog = updateViewModel::openUpdateDialog,
+            onAddCustomSource = viewModel::addCustomSource,
+            onToggleCustomSource = viewModel::setCustomSourceEnabled,
+            onDeleteCustomSource = viewModel::deleteCustomSource,
+            onTestCustomSource = viewModel::testCustomSource,
             modifier = modifier
         )
     }

@@ -69,7 +69,9 @@ import com.example.data.preferences.NewsLanguage
 import com.example.ui.KeyStatusUi
 import com.example.ui.NabdhUiState
 import com.example.ui.UpdateUiState
+import com.example.ui.components.CustomSourcesCard
 import com.example.ui.components.UpdateSettingsCard
+import com.example.data.local.CustomSourceEntity
 import com.example.ui.theme.AiEmerald
 import com.example.ui.theme.AiEmeraldContainer
 import com.example.ui.theme.OneUiBlue
@@ -100,6 +102,10 @@ fun InterestsSettingsScreen(
     onSaveGitHubToken: (String) -> Unit,
     onClearGitHubToken: () -> Unit,
     onOpenUpdateDialog: () -> Unit,
+    onAddCustomSource: (String, String) -> Unit,
+    onToggleCustomSource: (Long, Boolean) -> Unit,
+    onDeleteCustomSource: (CustomSourceEntity) -> Unit,
+    onTestCustomSource: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -658,6 +664,20 @@ fun InterestsSettingsScreen(
                     )
                 }
             }
+        }
+
+        // Custom websites / feeds
+        item(key = "custom_sources_card") {
+            CustomSourcesCard(
+                sources = uiState.customSources,
+                status = uiState.sourceStatus,
+                testingIds = uiState.testingSourceIds,
+                testResults = uiState.sourceTestResults,
+                onAdd = onAddCustomSource,
+                onToggle = onToggleCustomSource,
+                onDelete = onDeleteCustomSource,
+                onTest = onTestCustomSource
+            )
         }
 
         // App self-update from GitHub Releases

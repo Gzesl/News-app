@@ -309,7 +309,9 @@ fun DiscoverScreen(
                         )
                     }
 
-                    items(uiState.favoriteTopics, key = { "topic_$it" }) { topic ->
+                    val chipTopics = (uiState.favoriteTopics + uiState.enabledSourceNames)
+                        .distinctBy { it.trim().lowercase() }
+                    items(chipTopics, key = { "topic_${it.trim().lowercase()}" }) { topic ->
                         val selected = uiState.selectedTopicFilter.equals(topic, ignoreCase = true)
                         FilterChip(
                             selected = selected,
