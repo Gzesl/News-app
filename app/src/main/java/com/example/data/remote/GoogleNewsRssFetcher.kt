@@ -20,6 +20,13 @@ class GoogleNewsRssFetcher(
         .build()
 ) {
 
+    companion object {
+        /** Topic labels used only when the user has no saved topics (general headlines). */
+        const val HEADLINES_TOPIC_AR = "أبرز الأخبار"
+        const val HEADLINES_TOPIC_EN = "Top Stories"
+        val HEADLINES_TOPICS = listOf(HEADLINES_TOPIC_AR, HEADLINES_TOPIC_EN)
+    }
+
     data class FeedQuery(
         val url: String,
         val topicLabel: String,
@@ -67,7 +74,7 @@ class GoogleNewsRssFetcher(
                 queries.add(
                     FeedQuery(
                         url = "https://news.google.com/rss?hl=ar&gl=SA&ceid=SA:ar",
-                        topicLabel = "أبرز الأخبار",
+                        topicLabel = HEADLINES_TOPIC_AR,
                         language = "ar"
                     )
                 )
@@ -76,7 +83,7 @@ class GoogleNewsRssFetcher(
                 queries.add(
                     FeedQuery(
                         url = "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
-                        topicLabel = "Top Stories",
+                        topicLabel = HEADLINES_TOPIC_EN,
                         language = "en"
                     )
                 )
@@ -84,7 +91,8 @@ class GoogleNewsRssFetcher(
             return queries
         }
 
-        for (topic in cleanTopics.take(8)) {
+        // Strictly the user's saved topics: no default or headline queries are mixed in.
+        for (topic in cleanTopics) {
             val encoded = URLEncoder.encode(topic, "UTF-8")
             val isArabicTopic = topic.any { it in '\u0600'..'\u06FF' }
 
@@ -126,28 +134,6 @@ class GoogleNewsRssFetcher(
                         )
                     }
                 }
-            }
-        }
-
-        // Also include top headlines in Arabic if BOTH is selected and all topics were English (or vice versa)
-        if (preferredLanguage == NewsLanguage.BOTH) {
-            if (queries.none { it.language == "ar" }) {
-                queries.add(
-                    FeedQuery(
-                        url = "https://news.google.com/rss?hl=ar&gl=SA&ceid=SA:ar",
-                        topicLabel = "أبرز الأخبار",
-                        language = "ar"
-                    )
-                )
-            }
-            if (queries.none { it.language == "en" }) {
-                queries.add(
-                    FeedQuery(
-                        url = "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
-                        topicLabel = "Global Headlines",
-                        language = "en"
-                    )
-                )
             }
         }
 
