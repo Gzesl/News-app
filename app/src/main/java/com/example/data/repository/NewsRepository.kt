@@ -3,9 +3,12 @@ package com.example.data.repository
 import com.example.data.local.ArticleDao
 import com.example.data.local.ArticleEntity
 import com.example.data.local.BriefingEntity
+import com.example.data.local.CustomSourceDao
+import com.example.data.local.CustomSourceEntity
 import com.example.data.preferences.NewsLanguage
 import com.example.data.preferences.SecurePreferencesRepository
 import com.example.data.remote.ChatHistoryTurn
+import com.example.data.remote.CustomSourceFetcher
 import com.example.data.remote.DailyBriefingDigest
 import com.example.data.remote.GeminiRestClient
 import com.example.data.remote.GoogleNewsRssFetcher
@@ -25,20 +28,26 @@ data class CachedBriefing(
 class NewsRepository(
     private val articleDao: ArticleDao,
     private val preferences: SecurePreferencesRepository,
+    private val customSourceDao: CustomSourceDao,
     private val rssFetcher: GoogleNewsRssFetcher = GoogleNewsRssFetcher(),
+    private val customSourceFetcher: CustomSourceFetcher = CustomSourceFetcher(),
     private val geminiClient: GeminiRestClient = GeminiRestClient()
 ) {
 
+    val customSources: Flow<List<CustomSourceEntity>> = customSourceDao.observeAll()
+
     /**
-     * Discover feed: only articles whose topic is one of the user's saved topics
-     * (or the general headlines when no topic is saved), minus muted keywords.
+     * Discover feed: only articles whose topic is one of the user's saved topics or the
+     * name of an enabled custom source (general headlines only when neither exists),
+     * minus muted keywords.
      */
     val filteredArticles: Flow<List<ArticleEntity>> = combine(
         articleDao.observeAllArticles(),
         preferences.favoriteTopics,
+        customSources,
         preferences.mutedKeywords
-    ) { articles, topics, muted ->
-        val active = activeTopicKeys(topics)
+    ) { articles, topics, sources, muted ->
+        val active = activeTopicKeys(topics, sources.enabledNames())
         articles.filter { article ->
             normalizeTopic(article.topic) in active && !isMuted(article, muted)
         }
@@ -68,16 +77,27 @@ class NewsRepository(
         val lang = preferences.preferredLanguage.first()
         val muted = preferences.mutedKeywords.first()
 
-        // Drop cached articles of topics the user no longer follows before re-querying.
-        purgeArticlesOutsideTopics(topics)
+        val sources = customSourceDao.getEnabled()
+        val sourceNames = sources.map { it.name }
 
-        val fetchResult = rssFetcher.fetchFeed(topics, lang)
-        if (fetchResult.isFailure) {
-            return Result.failure(fetchResult.exceptionOrNull() ?: Exception("تعذر جلب الأخبار"))
+        // Drop cached articles of topics/sources the user no longer follows before re-querying.
+        purgeStaleArticles(topics, sourceNames)
+
+        // Topic queries (general headlines only when there are no topics AND no custom sources).
+        val topicResult = if (topics.isNotEmpty() || sources.isEmpty()) {
+            rssFetcher.fetchFeed(topics, lang)
+        } else {
+            Result.success(emptyList())
+        }
+        val sourceArticles = if (sources.isNotEmpty()) customSourceFetcher.fetchAll(sources, lang) else emptyList()
+
+        if (topicResult.isFailure && sourceArticles.isEmpty()) {
+            return Result.failure(topicResult.exceptionOrNull() ?: Exception("تعذر جلب الأخبار"))
         }
 
-        val active = activeTopicKeys(topics)
-        val fetched = fetchResult.getOrNull().orEmpty()
+        val active = activeTopicKeys(topics, sourceNames)
+        val fetched = (topicResult.getOrNull().orEmpty() + sourceArticles)
+            .distinctBy { it.id }
             .filter { normalizeTopic(it.topic) in active }
             .filterNot { isMuted(it, muted) }
 
@@ -180,21 +200,93 @@ class NewsRepository(
     suspend fun addTopic(topic: String) = preferences.addTopic(topic)
     suspend fun removeTopic(topic: String) {
         preferences.removeTopic(topic)
-        purgeArticlesOutsideTopics(preferences.favoriteTopics.first())
+        purgeStaleArticles()
     }
 
-    /** Deletes cached articles whose topic is not in [topics] (case-insensitive). */
-    suspend fun purgeArticlesOutsideTopics(topics: List<String>): Int {
-        val active = activeTopicKeys(topics)
+    /**
+     * Resolves [rawUrl] (domain, website or RSS/Atom URL), saves it as an enabled custom
+     * source named [rawName] and caches its first articles.
+     */
+    suspend fun addCustomSource(rawName: String, rawUrl: String): Result<CustomSourceEntity> {
+        val normalized = CustomSourceFetcher.normalizeUrl(rawUrl)
+            ?: return Result.failure(IllegalArgumentException("الرابط غير صالح. أدخل نطاقاً مثل example.com أو رابطاً كاملاً."))
+        if (customSourceDao.findByUrl(normalized.toString()) != null) {
+            return Result.failure(IllegalArgumentException("هذا الموقع مضاف مسبقاً."))
+        }
+        val name = rawName.trim().ifEmpty { normalized.host.removePrefix("www.") }
+        val existingNames = customSources.first().map { normalizeTopic(it.name) }
+        if (normalizeTopic(name) in existingNames) {
+            return Result.failure(IllegalArgumentException("يوجد مصدر آخر بالاسم «$name». اختر اسماً مختلفاً."))
+        }
+
+        val lang = preferences.preferredLanguage.first()
+        val resolved = customSourceFetcher.resolve(normalized.toString(), name, lang)
+            .getOrElse { return Result.failure(it) }
+
+        val entity = CustomSourceEntity(
+            name = name,
+            url = resolved.normalizedUrl,
+            feedType = resolved.feedType.name,
+            feedUrl = resolved.feedUrl,
+            isEnabled = true
+        )
+        val id = customSourceDao.insert(entity)
+
+        val muted = preferences.mutedKeywords.first()
+        val initial = resolved.sampleArticles
+            .filter { matchesLanguage(it.language, lang) }
+            .filterNot { isMuted(it, muted) }
+            .take(15)
+        if (initial.isNotEmpty()) articleDao.insertArticlesIgnoreDuplicates(initial)
+
+        return Result.success(entity.copy(id = id))
+    }
+
+    suspend fun setCustomSourceEnabled(id: Long, enabled: Boolean) {
+        customSourceDao.setEnabled(id, enabled)
+        purgeStaleArticles()
+    }
+
+    suspend fun deleteCustomSource(id: Long) {
+        customSourceDao.deleteById(id)
+        purgeStaleArticles()
+    }
+
+    /** Fetches a source without saving anything; returns the articles it currently serves. */
+    suspend fun testCustomSource(id: Long): Result<List<ArticleEntity>> {
+        val source = customSourceDao.getById(id)
+            ?: return Result.failure(IllegalStateException("المصدر غير موجود."))
+        val lang = preferences.preferredLanguage.first()
+        return runCatching { customSourceFetcher.fetchSource(source, lang) }
+    }
+
+    /** Deletes cached articles whose topic is neither a saved topic nor an enabled source. */
+    suspend fun purgeStaleArticles(
+        topics: List<String>? = null,
+        sourceNames: List<String>? = null
+    ): Int {
+        val active = activeTopicKeys(
+            topics ?: preferences.favoriteTopics.first(),
+            sourceNames ?: customSourceDao.getEnabled().map { it.name }
+        )
         val stale = articleDao.getCachedTopics().filter { normalizeTopic(it) !in active }
         if (stale.isEmpty()) return 0
         return stale.chunked(500).sumOf { articleDao.deleteArticlesWithTopics(it) }
     }
 
-    private fun activeTopicKeys(topics: List<String>): Set<String> {
-        val clean = topics.map { normalizeTopic(it) }.filter { it.isNotEmpty() }
+    private fun activeTopicKeys(topics: List<String>, sourceNames: List<String>): Set<String> {
+        val clean = (topics + sourceNames).map { normalizeTopic(it) }.filter { it.isNotEmpty() }
         val effective = clean.ifEmpty { GoogleNewsRssFetcher.HEADLINES_TOPICS.map { normalizeTopic(it) } }
         return effective.toSet()
+    }
+
+    private fun List<CustomSourceEntity>.enabledNames(): List<String> =
+        filter { it.isEnabled }.map { it.name }
+
+    private fun matchesLanguage(articleLanguage: String, preferred: NewsLanguage): Boolean = when (preferred) {
+        NewsLanguage.BOTH -> true
+        NewsLanguage.ARABIC -> articleLanguage == "ar"
+        NewsLanguage.ENGLISH -> articleLanguage == "en"
     }
 
     private fun normalizeTopic(topic: String): String = topic.trim().lowercase()

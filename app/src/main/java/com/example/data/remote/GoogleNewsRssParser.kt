@@ -18,53 +18,129 @@ object GoogleNewsRssParser {
         "EEE, dd MMM yyyy HH:mm:ss Z",
         "EEE, d MMM yyyy HH:mm:ss zzz",
         "yyyy-MM-dd'T'HH:mm:ss'Z'",
-        "yyyy-MM-dd'T'HH:mm:ssXXX"
+        "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
     )
+
+    /** Feed formats recognised by [detectFeedFormat]. */
+    enum class FeedFormat { RSS, ATOM }
 
     fun parse(
         xmlContent: String,
         topic: String,
         language: String,
-        fetchedAtMillis: Long = System.currentTimeMillis()
+        fetchedAtMillis: Long = System.currentTimeMillis(),
+        sourceOverride: String? = null,
+        detectLanguagePerItem: Boolean = false
     ): List<ArticleEntity> {
         if (xmlContent.isBlank()) return emptyList()
 
         return try {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = false
-                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
-                runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-                runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-            }
-            val builder = factory.newDocumentBuilder()
-            val document = builder.parse(InputSource(StringReader(xmlContent.trim())))
-            val itemNodes = document.getElementsByTagName("item")
+            val document = parseXml(xmlContent) ?: return emptyList()
+            val isAtom = document.documentElement?.nodeName?.substringAfter(':') == "feed"
+            val itemNodes = document.getElementsByTagName(if (isAtom) "entry" else "item")
 
             buildList {
                 for (i in 0 until itemNodes.length) {
                     val node = itemNodes.item(i)
-                    if (node.nodeType == Node.ELEMENT_NODE) {
-                        val element = node as Element
-                        val entity = buildArticleEntity(
-                            rawTitle = getChildText(element, "title"),
-                            rawLink = getChildText(element, "link"),
-                            rawPubDate = getChildText(element, "pubDate"),
-                            rawDescription = getChildText(element, "description"),
-                            rawSource = getChildText(element, "source"),
-                            rawGuid = getChildText(element, "guid"),
+                    if (node.nodeType != Node.ELEMENT_NODE) continue
+                    val element = node as Element
+                    val title = getChildText(element, "title")
+                    val itemLanguage = if (detectLanguagePerItem) detectLanguage(title, language) else language
+                    val entity = if (isAtom) {
+                        buildArticleEntity(
+                            rawTitle = title,
+                            rawLink = getAtomLink(element),
+                            rawPubDate = getChildText(element, "published")
+                                .ifBlank { getChildText(element, "updated") },
+                            rawDescription = getChildText(element, "summary")
+                                .ifBlank { getChildText(element, "content") },
+                            rawSource = sourceOverride.orEmpty(),
+                            rawGuid = getChildText(element, "id"),
                             topic = topic,
-                            language = language,
+                            language = itemLanguage,
                             fetchedAtMillis = fetchedAtMillis
                         )
-                        if (entity != null) {
-                            add(entity)
-                        }
+                    } else {
+                        buildArticleEntity(
+                            rawTitle = title,
+                            rawLink = getChildText(element, "link"),
+                            rawPubDate = getChildText(element, "pubDate")
+                                .ifBlank { getChildText(element, "dc:date") },
+                            rawDescription = getChildText(element, "description"),
+                            rawSource = sourceOverride ?: getChildText(element, "source"),
+                            rawGuid = getChildText(element, "guid"),
+                            topic = topic,
+                            language = itemLanguage,
+                            fetchedAtMillis = fetchedAtMillis
+                        )
                     }
+                    if (entity != null) add(entity)
                 }
             }
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    /** Returns RSS or ATOM if [content] is a parseable feed document, null otherwise. */
+    fun detectFeedFormat(content: String): FeedFormat? {
+        val head = content.trimStart().take(2048).lowercase(Locale.ROOT)
+        if (!(head.startsWith("<?xml") || head.contains("<rss") || head.contains("<feed") || head.contains("<rdf:rdf"))) {
+            return null
+        }
+        val root = runCatching { parseXml(content)?.documentElement?.nodeName }.getOrNull()
+            ?.lowercase(Locale.ROOT) ?: return null
+        return when {
+            root == "rss" || root.endsWith("rdf") -> FeedFormat.RSS
+            root.substringAfter(':') == "feed" -> FeedFormat.ATOM
+            else -> null
+        }
+    }
+
+    /** "ar" if the text is mostly Arabic script, "en" if mostly Latin, else [fallback]. */
+    fun detectLanguage(text: String, fallback: String): String {
+        var arabic = 0
+        var latin = 0
+        for (c in text) {
+            when {
+                c in '\u0600'..'\u06FF' || c in '\u0750'..'\u077F' -> arabic++
+                c in 'A'..'Z' || c in 'a'..'z' -> latin++
+            }
+        }
+        return when {
+            arabic == 0 && latin == 0 -> fallback
+            arabic >= latin -> "ar"
+            else -> "en"
+        }
+    }
+
+    private fun parseXml(xmlContent: String): org.w3c.dom.Document? {
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = false
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+        }
+        val builder = factory.newDocumentBuilder()
+        return builder.parse(InputSource(StringReader(xmlContent.trim().removePrefix("\uFEFF"))))
+    }
+
+    /** Atom: prefer <link rel="alternate" href>, else the first <link href>. */
+    private fun getAtomLink(entry: Element): String {
+        val links = entry.getElementsByTagName("link")
+        var fallback = ""
+        for (i in 0 until links.length) {
+            val link = links.item(i) as? Element ?: continue
+            if (link.parentNode != entry) continue
+            val href = link.getAttribute("href").trim()
+            if (href.isEmpty()) continue
+            val rel = link.getAttribute("rel").trim()
+            if (rel.isEmpty() || rel == "alternate") return href
+            if (fallback.isEmpty()) fallback = href
+        }
+        return fallback
     }
 
     private fun getChildText(parent: Element, tagName: String): String {
