@@ -10,6 +10,7 @@ import com.example.data.local.SourceFeedType
 import com.example.data.preferences.NewsLanguage
 import com.example.data.preferences.SecurePreferencesRepository
 import com.example.data.remote.ChatHistoryTurn
+import com.example.data.remote.GeminiModelSettings
 import com.example.data.repository.CachedBriefing
 import com.example.data.repository.NewsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,7 +81,8 @@ data class NabdhUiState(
     val customSources: List<CustomSourceEntity> = emptyList(),
     val sourceStatus: KeyStatusUi = KeyStatusUi.Idle,
     val testingSourceIds: Set<Long> = emptySet(),
-    val sourceTestResults: Map<Long, SourceTestUi> = emptyMap()
+    val sourceTestResults: Map<Long, SourceTestUi> = emptyMap(),
+    val geminiModelSettings: GeminiModelSettings = GeminiModelSettings()
 ) {
     /** Names of enabled custom sources: shown as filter chips next to the topics. */
     val enabledSourceNames: List<String>
@@ -153,10 +155,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         combine(repository.favoriteTopics, sourcesUiFlow) { topics, sources -> topics to sources },
         repository.mutedKeywords,
         repository.preferredLanguage,
-        repository.hasApiKey,
+        combine(repository.hasApiKey, repository.geminiModelSettings) { hasKey, model -> hasKey to model },
         repository.maskedApiKey
-    ) { (topics, sources), muted, lang, hasKey, masked ->
-        PrefsSlice(topics, muted, lang, hasKey, masked, sources)
+    ) { (topics, sources), muted, lang, (hasKey, modelSettings), masked ->
+        PrefsSlice(topics, muted, lang, hasKey, masked, sources, modelSettings)
     }
 
     private val briefingUiFlow = combine(
@@ -222,7 +224,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             customSources = prefs.sources.sources,
             sourceStatus = prefs.sources.status,
             testingSourceIds = prefs.sources.testingIds,
-            sourceTestResults = prefs.sources.testResults
+            sourceTestResults = prefs.sources.testResults,
+            geminiModelSettings = prefs.modelSettings
         )
     }.stateIn(
         scope = viewModelScope,
@@ -443,6 +446,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setGeminiModel(model: String) {
+        viewModelScope.launch { repository.setGeminiModel(model) }
+    }
+
+    fun setGeminiAutoFallback(enabled: Boolean) {
+        viewModelScope.launch { repository.setGeminiAutoFallback(enabled) }
+    }
+
     fun resetKeyStatus() {
         _keyStatus.value = KeyStatusUi.Idle
     }
@@ -533,7 +544,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val lang: NewsLanguage,
         val hasKey: Boolean,
         val maskedKey: String?,
-        val sources: SourcesSlice
+        val sources: SourcesSlice,
+        val modelSettings: GeminiModelSettings
     )
 
     private data class SourcesSlice(

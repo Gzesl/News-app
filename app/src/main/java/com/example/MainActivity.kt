@@ -374,6 +374,8 @@ private fun TabContent(
             onToggleCustomSource = viewModel::setCustomSourceEnabled,
             onDeleteCustomSource = viewModel::deleteCustomSource,
             onTestCustomSource = viewModel::testCustomSource,
+            onSelectGeminiModel = viewModel::setGeminiModel,
+            onToggleGeminiFallback = viewModel::setGeminiAutoFallback,
             modifier = modifier
         )
     }

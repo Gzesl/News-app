@@ -10,6 +10,7 @@ import com.example.data.preferences.SecurePreferencesRepository
 import com.example.data.remote.ChatHistoryTurn
 import com.example.data.remote.CustomSourceFetcher
 import com.example.data.remote.DailyBriefingDigest
+import com.example.data.remote.GeminiModelSettings
 import com.example.data.remote.GeminiRestClient
 import com.example.data.remote.GoogleNewsRssFetcher
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +32,9 @@ class NewsRepository(
     private val customSourceDao: CustomSourceDao,
     private val rssFetcher: GoogleNewsRssFetcher = GoogleNewsRssFetcher(),
     private val customSourceFetcher: CustomSourceFetcher = CustomSourceFetcher(),
-    private val geminiClient: GeminiRestClient = GeminiRestClient()
+    private val geminiClient: GeminiRestClient = GeminiRestClient(
+        settingsProvider = { preferences.getGeminiModelSettings() }
+    )
 ) {
 
     val customSources: Flow<List<CustomSourceEntity>> = customSourceDao.observeAll()
@@ -297,6 +300,13 @@ class NewsRepository(
     suspend fun saveGeminiApiKey(key: String) = preferences.saveGeminiApiKey(key)
     suspend fun clearGeminiApiKey() = preferences.clearGeminiApiKey()
     suspend fun verifyGeminiApiKey(key: String): Result<String> = geminiClient.verifyApiKey(key)
+
+    val geminiModelSettings: Flow<GeminiModelSettings> = preferences.geminiModelSettings
+    suspend fun setGeminiModel(model: String) = preferences.setGeminiModel(model)
+    suspend fun setGeminiAutoFallback(enabled: Boolean) = preferences.setGeminiAutoFallback(enabled)
+
+    /** Model that answered the last successful AI request (null until one succeeds). */
+    val lastWorkingGeminiModel: String? get() = geminiClient.lastWorkingModel
 
     suspend fun clearCache() {
         articleDao.clearAllArticles()
