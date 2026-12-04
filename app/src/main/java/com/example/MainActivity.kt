@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -53,7 +54,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.MainTab
 import com.example.ui.MainViewModel
 import com.example.ui.NabdhUiState
+import com.example.ui.UpdateUiState
+import com.example.ui.UpdateViewModel
 import com.example.ui.components.ArticleReaderDialog
+import com.example.ui.components.UpdateBanner
+import com.example.ui.components.UpdateDialog
+import com.example.ui.components.UpdateLaunchEffect
 import com.example.ui.screens.AiAssistantScreen
 import com.example.ui.screens.DailyBriefingScreen
 import com.example.ui.screens.DiscoverScreen
@@ -122,9 +128,27 @@ private val NAV_TABS = listOf(
 
 @Composable
 fun NabdhApp(
-    viewModel: MainViewModel = viewModel()
+    viewModel: MainViewModel = viewModel(),
+    updateViewModel: UpdateViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val updateLaunchRequest by updateViewModel.launchRequest.collectAsStateWithLifecycle()
+
+    UpdateLaunchEffect(
+        launchRequest = updateLaunchRequest,
+        onConsumed = updateViewModel::consumeLaunchRequest,
+        onPermissionScreenClosed = updateViewModel::onInstallPermissionResult,
+        onLaunchFailed = updateViewModel::reportError
+    )
+
+    if (updateState.showUpdateDialog) {
+        UpdateDialog(
+            state = updateState,
+            onUpdateNow = updateViewModel::startUpdate,
+            onDismiss = updateViewModel::dismissUpdateDialog
+        )
+    }
 
     if (uiState.currentTab != MainTab.DISCOVER) {
         BackHandler {
@@ -193,6 +217,8 @@ fun NabdhApp(
                     NabdhScreenContent(
                         uiState = uiState,
                         viewModel = viewModel,
+                        updateState = updateState,
+                        updateViewModel = updateViewModel,
                         modifier = Modifier
                             .widthIn(max = 680.dp)
                             .fillMaxSize()
@@ -250,6 +276,8 @@ fun NabdhApp(
                 NabdhScreenContent(
                     uiState = uiState,
                     viewModel = viewModel,
+                    updateState = updateState,
+                    updateViewModel = updateViewModel,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
@@ -263,6 +291,37 @@ fun NabdhApp(
 private fun NabdhScreenContent(
     uiState: NabdhUiState,
     viewModel: MainViewModel,
+    updateState: UpdateUiState,
+    updateViewModel: UpdateViewModel,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        val release = updateState.availableRelease
+        if (updateState.showBanner && release != null) {
+            UpdateBanner(
+                versionName = release.versionName,
+                onOpen = updateViewModel::openUpdateDialog,
+                onDismiss = updateViewModel::dismissBanner
+            )
+        }
+        TabContent(
+            uiState = uiState,
+            viewModel = viewModel,
+            updateState = updateState,
+            updateViewModel = updateViewModel,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxSize()
+        )
+    }
+}
+
+@Composable
+private fun TabContent(
+    uiState: NabdhUiState,
+    viewModel: MainViewModel,
+    updateState: UpdateUiState,
+    updateViewModel: UpdateViewModel,
     modifier: Modifier = Modifier
 ) {
     when (uiState.currentTab) {
@@ -306,6 +365,11 @@ private fun NabdhScreenContent(
             onVerifyAndSaveApiKey = viewModel::verifyAndSaveApiKey,
             onClearApiKey = viewModel::clearApiKey,
             onClearCache = viewModel::clearCache,
+            updateState = updateState,
+            onCheckForUpdates = { updateViewModel.checkForUpdates() },
+            onSaveGitHubToken = updateViewModel::saveToken,
+            onClearGitHubToken = updateViewModel::clearToken,
+            onOpenUpdateDialog = updateViewModel::openUpdateDialog,
             modifier = modifier
         )
     }

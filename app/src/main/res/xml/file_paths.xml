@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Downloaded self-update APKs live in cacheDir/updates/ -->
+    <cache-path name="update_apks" path="updates/" />
+    <files-path name="internal_files" path="." />
+</paths>
