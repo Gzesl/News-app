@@ -179,7 +179,7 @@ fun UpdateDialog(
                     )
                 }
                 if (downloading) {
-                    val progress = state.downloadProgress ?: 0
+                    val progress = state.downloadProgress
                     LinearProgressIndicator(
                         progress = { progress / 100f },
                         color = OneUiBlue,
