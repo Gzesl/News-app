@@ -57,14 +57,7 @@ class SecurePreferencesRepository(private val context: Context) {
     }
 
     val favoriteTopics: Flow<List<String>> = context.nabdhDataStore.data.map { prefs ->
-        val rawOrdered = prefs[Keys.ORDERED_TOPICS]
-        if (rawOrdered != null) {
-            if (rawOrdered.isEmpty()) emptyList()
-            else rawOrdered.split(LIST_SEPARATOR).filter { it.isNotBlank() }
-        } else {
-            val legacySet = prefs[Keys.FAVORITE_TOPICS]
-            legacySet?.toList()?.sorted() ?: DEFAULT_TOPICS
-        }
+        readTopics(prefs)
     }
 
     val mutedKeywords: Flow<List<String>> = context.nabdhDataStore.data.map { prefs ->
@@ -120,7 +113,7 @@ class SecurePreferencesRepository(private val context: Context) {
         val clean = topic.trim()
         if (clean.isEmpty()) return
         context.nabdhDataStore.edit { prefs ->
-            val current = readList(prefs, Keys.ORDERED_TOPICS, DEFAULT_TOPICS).toMutableList()
+            val current = readTopics(prefs).toMutableList()
             if (current.none { it.equals(clean, ignoreCase = true) }) {
                 current.add(0, clean)
                 prefs[Keys.ORDERED_TOPICS] = current.joinToString(LIST_SEPARATOR)
@@ -130,8 +123,8 @@ class SecurePreferencesRepository(private val context: Context) {
 
     suspend fun removeTopic(topic: String) {
         context.nabdhDataStore.edit { prefs ->
-            val current = readList(prefs, Keys.ORDERED_TOPICS, DEFAULT_TOPICS).toMutableList()
-            current.removeAll { it.equals(topic, ignoreCase = true) }
+            val current = readTopics(prefs).toMutableList()
+            current.removeAll { it.equals(topic.trim(), ignoreCase = true) }
             prefs[Keys.ORDERED_TOPICS] = current.joinToString(LIST_SEPARATOR)
         }
     }
@@ -160,6 +153,20 @@ class SecurePreferencesRepository(private val context: Context) {
         context.nabdhDataStore.edit { prefs ->
             prefs[Keys.PREFERRED_LANGUAGE] = language.name
         }
+    }
+
+    /**
+     * The user's saved topics. Defaults apply only on first launch (nothing saved yet);
+     * add/remove use this same source so removed defaults never come back.
+     */
+    private fun readTopics(prefs: Preferences): List<String> {
+        val rawOrdered = prefs[Keys.ORDERED_TOPICS]
+        if (rawOrdered != null) {
+            return if (rawOrdered.isEmpty()) emptyList()
+            else rawOrdered.split(LIST_SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }
+        }
+        val legacySet = prefs[Keys.FAVORITE_TOPICS]
+        return legacySet?.toList()?.sorted() ?: DEFAULT_TOPICS
     }
 
     private fun readList(

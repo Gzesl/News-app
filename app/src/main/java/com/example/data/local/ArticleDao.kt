@@ -32,6 +32,12 @@ interface ArticleDao {
     @Query("DELETE FROM articles")
     suspend fun clearAllArticles()
 
+    @Query("SELECT DISTINCT topic FROM articles")
+    suspend fun getCachedTopics(): List<String>
+
+    @Query("DELETE FROM articles WHERE topic IN (:topics)")
+    suspend fun deleteArticlesWithTopics(topics: List<String>): Int
+
     @Query("SELECT COUNT(*) FROM articles")
     fun observeArticleCount(): Flow<Int>
 

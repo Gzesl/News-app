@@ -29,12 +29,19 @@ class NewsRepository(
     private val geminiClient: GeminiRestClient = GeminiRestClient()
 ) {
 
+    /**
+     * Discover feed: only articles whose topic is one of the user's saved topics
+     * (or the general headlines when no topic is saved), minus muted keywords.
+     */
     val filteredArticles: Flow<List<ArticleEntity>> = combine(
         articleDao.observeAllArticles(),
+        preferences.favoriteTopics,
         preferences.mutedKeywords
-    ) { articles, muted ->
-        if (muted.isEmpty()) articles
-        else articles.filterNot { article -> isMuted(article, muted) }
+    ) { articles, topics, muted ->
+        val active = activeTopicKeys(topics)
+        articles.filter { article ->
+            normalizeTopic(article.topic) in active && !isMuted(article, muted)
+        }
     }
 
     val articleCount: Flow<Int> = articleDao.observeArticleCount()
@@ -61,12 +68,17 @@ class NewsRepository(
         val lang = preferences.preferredLanguage.first()
         val muted = preferences.mutedKeywords.first()
 
+        // Drop cached articles of topics the user no longer follows before re-querying.
+        purgeArticlesOutsideTopics(topics)
+
         val fetchResult = rssFetcher.fetchFeed(topics, lang)
         if (fetchResult.isFailure) {
             return Result.failure(fetchResult.exceptionOrNull() ?: Exception("تعذر جلب الأخبار"))
         }
 
+        val active = activeTopicKeys(topics)
         val fetched = fetchResult.getOrNull().orEmpty()
+            .filter { normalizeTopic(it.topic) in active }
             .filterNot { isMuted(it, muted) }
 
         if (fetched.isNotEmpty()) {
@@ -166,7 +178,26 @@ class NewsRepository(
     }
 
     suspend fun addTopic(topic: String) = preferences.addTopic(topic)
-    suspend fun removeTopic(topic: String) = preferences.removeTopic(topic)
+    suspend fun removeTopic(topic: String) {
+        preferences.removeTopic(topic)
+        purgeArticlesOutsideTopics(preferences.favoriteTopics.first())
+    }
+
+    /** Deletes cached articles whose topic is not in [topics] (case-insensitive). */
+    suspend fun purgeArticlesOutsideTopics(topics: List<String>): Int {
+        val active = activeTopicKeys(topics)
+        val stale = articleDao.getCachedTopics().filter { normalizeTopic(it) !in active }
+        if (stale.isEmpty()) return 0
+        return stale.chunked(500).sumOf { articleDao.deleteArticlesWithTopics(it) }
+    }
+
+    private fun activeTopicKeys(topics: List<String>): Set<String> {
+        val clean = topics.map { normalizeTopic(it) }.filter { it.isNotEmpty() }
+        val effective = clean.ifEmpty { GoogleNewsRssFetcher.HEADLINES_TOPICS.map { normalizeTopic(it) } }
+        return effective.toSet()
+    }
+
+    private fun normalizeTopic(topic: String): String = topic.trim().lowercase()
     suspend fun addMutedKeyword(keyword: String) = preferences.addMutedKeyword(keyword)
     suspend fun removeMutedKeyword(keyword: String) = preferences.removeMutedKeyword(keyword)
     suspend fun setPreferredLanguage(language: NewsLanguage) = preferences.setPreferredLanguage(language)
