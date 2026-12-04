@@ -68,6 +68,8 @@ import com.example.R
 import com.example.data.preferences.NewsLanguage
 import com.example.ui.KeyStatusUi
 import com.example.ui.NabdhUiState
+import com.example.ui.UpdateUiState
+import com.example.ui.components.UpdateSettingsCard
 import com.example.ui.theme.AiEmerald
 import com.example.ui.theme.AiEmeraldContainer
 import com.example.ui.theme.OneUiBlue
@@ -93,6 +95,11 @@ fun InterestsSettingsScreen(
     onVerifyAndSaveApiKey: (String) -> Unit,
     onClearApiKey: () -> Unit,
     onClearCache: () -> Unit,
+    updateState: UpdateUiState,
+    onCheckForUpdates: () -> Unit,
+    onSaveGitHubToken: (String) -> Unit,
+    onClearGitHubToken: () -> Unit,
+    onOpenUpdateDialog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -651,6 +658,17 @@ fun InterestsSettingsScreen(
                     )
                 }
             }
+        }
+
+        // App self-update from GitHub Releases
+        item(key = "app_update_card") {
+            UpdateSettingsCard(
+                state = updateState,
+                onCheck = onCheckForUpdates,
+                onSaveToken = onSaveGitHubToken,
+                onClearToken = onClearGitHubToken,
+                onOpenDialog = onOpenUpdateDialog
+            )
         }
 
         // 5. Room Cache Card
