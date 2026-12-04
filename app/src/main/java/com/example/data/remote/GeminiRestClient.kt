@@ -34,20 +34,35 @@ data class ChatHistoryTurn(
     val text: String
 )
 
+/** A failed Gemini HTTP call; [retryWithOtherModel] marks errors another model may not have. */
+class GeminiApiException(
+    message: String,
+    val httpCode: Int? = null,
+    val retryWithOtherModel: Boolean = false,
+    val modelUnavailable: Boolean = false
+) : IllegalStateException(message)
+
 class GeminiRestClient(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
-        .build()
+        .build(),
+    private val settingsProvider: suspend () -> GeminiModelSettings = { GeminiModelSettings() }
 ) {
 
     companion object {
-        private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-        private const val PRIMARY_MODEL = "gemini-2.5-flash"
-        private const val FALLBACK_MODEL = "gemini-2.5-flash-lite"
+        private const val MODELS_URL = "${GeminiModels.API_BASE}/models"
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
+
+    /** Last model that answered successfully; tried first in automatic mode. */
+    @Volatile
+    var lastWorkingModel: String? = null
+        private set
+
+    /** Models the key turned out not to have (404), skipped for the rest of the session. */
+    private val unavailableModels = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     suspend fun verifyApiKey(apiKey: String): Result<String> = withContext(Dispatchers.IO) {
         val body = JSONObject().apply {
@@ -62,7 +77,10 @@ class GeminiRestClient(
                 put("temperature", 0.1)
             })
         }
-        callWithFallback(apiKey, body).map { it.trim().ifEmpty { "تم الاتصال بنجاح" } }
+        callWithFallback(apiKey, body).map { text ->
+            val ok = text.trim().ifEmpty { "تم الاتصال بنجاح" }
+            lastWorkingModel?.let { "$ok (${GeminiModels.label(it)})" } ?: ok
+        }
     }
 
     suspend fun summarizeArticlesBatch(
@@ -276,22 +294,89 @@ class GeminiRestClient(
         callWithFallback(apiKey, requestBody)
     }
 
-    private fun callWithFallback(apiKey: String, payload: JSONObject): Result<String> {
-        val primary = executeGenerateContent(apiKey, PRIMARY_MODEL, payload)
-        if (primary.isSuccess) return primary
+    /**
+     * Calls generateContent with the user's preferred model, then (if automatic fallback is
+     * on) the next models of [GeminiModels.FALLBACK_CHAIN] whenever a model is retired (404),
+     * unsupported, rate-limited or temporarily unavailable. If every known model is gone, the
+     * Flash models the key can actually use are discovered via ListModels.
+     */
+    private suspend fun callWithFallback(apiKey: String, payload: JSONObject): Result<String> {
+        val settings = settingsProvider()
+        // The requested model is always tried; fallbacks already found retired are skipped.
+        val ordered = settings.candidateModels(lastWorkingModel)
+        val candidates = listOf(ordered.first()) + ordered.drop(1).filterNot { it in unavailableModels }
 
-        val errorMsg = primary.exceptionOrNull()?.message.orEmpty()
-        val isTransient = errorMsg.contains("429") ||
-            errorMsg.contains("503") ||
-            errorMsg.contains("504") ||
-            errorMsg.contains("timeout", ignoreCase = true)
-
-        return if (isTransient) {
-            executeGenerateContent(apiKey, FALLBACK_MODEL, payload)
-        } else {
-            primary
+        var lastError: GeminiApiException? = null
+        var allUnavailable = true
+        for (model in candidates) {
+            val result = executeGenerateContent(apiKey, model, payload)
+            if (result.isSuccess) {
+                lastWorkingModel = model
+                return result
+            }
+            val error = result.exceptionOrNull() as? GeminiApiException
+                ?: return result
+            lastError = error
+            if (error.modelUnavailable) unavailableModels.add(model) else allUnavailable = false
+            if (!error.retryWithOtherModel) return result
         }
+
+        // Every configured model was retired: ask the API which Flash models this key has.
+        if (settings.autoFallback && allUnavailable) {
+            for (model in discoverFlashModels(apiKey).filterNot { it in candidates }.take(3)) {
+                val result = executeGenerateContent(apiKey, model, payload)
+                if (result.isSuccess) {
+                    lastWorkingModel = model
+                    return result
+                }
+                val error = result.exceptionOrNull() as? GeminiApiException ?: return result
+                lastError = error
+                if (!error.retryWithOtherModel) return result
+            }
+        }
+
+        val message = when {
+            lastError == null -> "تعذر الاتصال بخدمة Gemini."
+            allUnavailable && !settings.autoFallback ->
+                "النموذج ${GeminiModels.label(candidates.first())} لم يعد متاحاً. اختر نموذجاً آخر أو فعّل التبديل التلقائي في تبويب «اهتماماتي»."
+            allUnavailable ->
+                "لا يتوفر حالياً أي نموذج Gemini مدعوم لهذا المفتاح. جرّب لاحقاً أو أنشئ مفتاحاً جديداً من Google AI Studio."
+            else -> lastError.message ?: "تعذر الاتصال بخدمة Gemini."
+        }
+        return Result.failure(GeminiApiException(message, lastError?.httpCode))
     }
+
+    /** Flash models (generateContent-capable) available to [apiKey], newest first, lite preferred. */
+    private fun discoverFlashModels(apiKey: String): List<String> = try {
+        val request = Request.Builder()
+            .url("$MODELS_URL?pageSize=200")
+            .header("x-goog-api-key", apiKey.trim())
+            .get()
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return emptyList()
+            val models = JSONObject(response.body?.string().orEmpty()).optJSONArray("models") ?: return emptyList()
+            buildList {
+                for (i in 0 until models.length()) {
+                    val m = models.optJSONObject(i) ?: continue
+                    val name = GeminiModels.normalize(m.optString("name"))
+                    val methods = m.optJSONArray("supportedGenerationMethods")
+                    val canGenerate = methods != null && (0 until methods.length()).any { methods.optString(it) == "generateContent" }
+                    if (canGenerate && name.startsWith("gemini-") && "flash" in name &&
+                        listOf("image", "tts", "audio", "live", "thinking", "exp", "preview").none { it in name }
+                    ) add(name)
+                }
+            }.sortedWith(
+                compareByDescending<String> { versionOf(it) }
+                    .thenByDescending { "lite" in it }
+            )
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun versionOf(model: String): Double =
+        Regex("gemini-(\\d+(?:\\.\\d+)?)").find(model)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
 
     private fun executeGenerateContent(
         apiKey: String,
@@ -299,7 +384,7 @@ class GeminiRestClient(
         payload: JSONObject
     ): Result<String> {
         return try {
-            val url = "$BASE_URL/$model:generateContent"
+            val url = "$MODELS_URL/${GeminiModels.normalize(model)}:generateContent"
             val body = payload.toString().toRequestBody(JSON_MEDIA_TYPE)
             val request = Request.Builder()
                 .url(url)
@@ -314,12 +399,28 @@ class GeminiRestClient(
                     val apiMessage = runCatching {
                         JSONObject(rawBody).optJSONObject("error")?.optString("message")
                     }.getOrNull()
-                    val friendly = when (response.code) {
-                        400, 401, 403 -> "مفتاح Gemini API غير صالح أو لا يملك الصلاحية (${response.code}). تحقق من المفتاح في تبويب اهتماماتي."
-                        429 -> "تم تجاوز الحد المجاني لطلبات Gemini حالياً (429). حاول بعد قليل."
+                    val lowerMsg = apiMessage.orEmpty().lowercase()
+                    val modelGone = response.code == 404 ||
+                        (response.code == 400 && "model" in lowerMsg &&
+                            listOf("not found", "no longer available", "not supported", "deprecated", "is not available").any { it in lowerMsg })
+                    val transient = response.code == 429 || response.code == 500 ||
+                        response.code == 502 || response.code == 503 || response.code == 504
+                    val friendly = when {
+                        modelGone -> "النموذج $model غير متاح حالياً."
+                        response.code == 400 || response.code == 401 || response.code == 403 ->
+                            "مفتاح Gemini API غير صالح أو لا يملك الصلاحية (${response.code}). تحقق من المفتاح في تبويب اهتماماتي."
+                        response.code == 429 -> "تم تجاوز الحد المجاني لطلبات Gemini حالياً (429). حاول بعد قليل."
+                        transient -> "خدمة Gemini مشغولة مؤقتاً (${response.code}). حاول بعد قليل."
                         else -> "خطأ من خادم Gemini (${response.code}): ${apiMessage ?: response.message}"
                     }
-                    return Result.failure(IllegalStateException(friendly))
+                    return Result.failure(
+                        GeminiApiException(
+                            message = friendly,
+                            httpCode = response.code,
+                            retryWithOtherModel = modelGone || transient,
+                            modelUnavailable = modelGone
+                        )
+                    )
                 }
 
                 val json = JSONObject(rawBody)
@@ -340,7 +441,14 @@ class GeminiRestClient(
                 }
             }
         } catch (e: Exception) {
-            Result.failure(IllegalStateException("تعذر الاتصال بخدمة Gemini: ${e.localizedMessage ?: "خطأ غير معروف"}"))
+            val timeout = e is java.io.InterruptedIOException
+            Result.failure(
+                GeminiApiException(
+                    message = if (timeout) "انتهت مهلة الاتصال بخدمة Gemini. حاول مرة أخرى."
+                    else "تعذر الاتصال بخدمة Gemini: ${e.localizedMessage ?: "خطأ غير معروف"}",
+                    retryWithOtherModel = timeout
+                )
+            )
         }
     }
 }

@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -13,6 +14,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import com.example.data.remote.GeminiModelSettings
+import com.example.data.remote.GeminiModels
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -37,6 +40,8 @@ class SecurePreferencesRepository(private val context: Context) {
         val ENCRYPTED_GEMINI_KEY = stringPreferencesKey("encrypted_gemini_api_key")
         val ORDERED_TOPICS = stringPreferencesKey("ordered_topics_joined")
         val ORDERED_MUTED = stringPreferencesKey("ordered_muted_joined")
+        val GEMINI_MODEL = stringPreferencesKey("gemini_model")
+        val GEMINI_AUTO_FALLBACK = booleanPreferencesKey("gemini_auto_fallback")
     }
 
     companion object {
@@ -84,6 +89,31 @@ class SecurePreferencesRepository(private val context: Context) {
         val decrypted = runCatching { decryptValue(encrypted) }.getOrNull() ?: return@map null
         if (decrypted.length <= 8) "••••••"
         else "${decrypted.take(4)}••••••••${decrypted.takeLast(4)}"
+    }
+
+    val geminiModelSettings: Flow<GeminiModelSettings> = context.nabdhDataStore.data.map { prefs ->
+        readModelSettings(prefs)
+    }
+
+    suspend fun getGeminiModelSettings(): GeminiModelSettings =
+        readModelSettings(context.nabdhDataStore.data.first())
+
+    suspend fun setGeminiModel(model: String) {
+        context.nabdhDataStore.edit { prefs -> prefs[Keys.GEMINI_MODEL] = model }
+    }
+
+    suspend fun setGeminiAutoFallback(enabled: Boolean) {
+        context.nabdhDataStore.edit { prefs -> prefs[Keys.GEMINI_AUTO_FALLBACK] = enabled }
+    }
+
+    private fun readModelSettings(prefs: Preferences): GeminiModelSettings {
+        val stored = prefs[Keys.GEMINI_MODEL]
+        // Unknown / retired IDs saved by older versions fall back to automatic selection.
+        val model = stored?.takeIf { it in GeminiModels.SELECTABLE } ?: GeminiModels.AUTO
+        return GeminiModelSettings(
+            preferredModel = model,
+            autoFallback = prefs[Keys.GEMINI_AUTO_FALLBACK] ?: true
+        )
     }
 
     suspend fun getGeminiApiKey(): String? {

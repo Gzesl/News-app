@@ -72,6 +72,9 @@ import com.example.ui.UpdateUiState
 import com.example.ui.components.CustomSourcesCard
 import com.example.ui.components.UpdateSettingsCard
 import com.example.data.local.CustomSourceEntity
+import com.example.data.remote.GeminiModels
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import com.example.ui.theme.AiEmerald
 import com.example.ui.theme.AiEmeraldContainer
 import com.example.ui.theme.OneUiBlue
@@ -106,6 +109,8 @@ fun InterestsSettingsScreen(
     onToggleCustomSource: (Long, Boolean) -> Unit,
     onDeleteCustomSource: (CustomSourceEntity) -> Unit,
     onTestCustomSource: (Long) -> Unit,
+    onSelectGeminiModel: (String) -> Unit,
+    onToggleGeminiFallback: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -338,6 +343,68 @@ fun InterestsSettingsScreen(
                             )
                         }
                         else -> Unit
+                    }
+
+                    // Gemini model selection + automatic fallback
+                    Text(
+                        text = "نموذج الذكاء الاصطناعي",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GeminiModels.SELECTABLE.forEach { model ->
+                            val selected = uiState.geminiModelSettings.preferredModel == model
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectGeminiModel(model) },
+                                label = { Text(GeminiModels.label(model)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = OneUiCardElevated,
+                                    labelColor = TextSecondary,
+                                    selectedContainerColor = OneUiBlueContainer,
+                                    selectedLabelColor = OneUiBlueBright
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = OneUiBorderSubtle,
+                                    selectedBorderColor = OneUiBlue
+                                ),
+                                shape = RoundedCornerShape(50),
+                                modifier = Modifier.testTag("gemini_model_chip_$model")
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "التبديل التلقائي إلى نموذج بديل",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = "إذا توقف النموذج أو كان مشغولاً يُستخدم التالي: 3.5 Flash-Lite ← 3.8 Flash ← 3.5 Flash ← 2.5 Flash-Lite",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted
+                            )
+                        }
+                        Switch(
+                            checked = uiState.geminiModelSettings.autoFallback,
+                            onCheckedChange = onToggleGeminiFallback,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = OneUiBlue,
+                                uncheckedTrackColor = OneUiCardElevated
+                            ),
+                            modifier = Modifier.testTag("gemini_fallback_switch")
+                        )
                     }
 
                     OutlinedButton(
