@@ -18,8 +18,8 @@ android {
     targetSdk = 36
     // CI passes -PappVersionCode / -PappVersionName (from github.run_number) so every
     // build has a strictly higher version; local builds fall back to 2 / "1.0.1".
-    versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 2
-    versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.1"
+    versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 3
+    versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.2"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -126,6 +126,7 @@ dependencies {
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
+  implementation(libs.jsoup)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   implementation(libs.androidx.work.runtime.ktx)

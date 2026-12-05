@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ArticleEntity::class, BriefingEntity::class, CustomSourceEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class NabdhDatabase : RoomDatabase() {
@@ -36,6 +36,14 @@ abstract class NabdhDatabase : RoomDatabase() {
             }
         }
 
+        /** v3: cached Arabic title translation + in-app Arabic reader content. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `articles` ADD COLUMN `titleAr` TEXT")
+                db.execSQL("ALTER TABLE `articles` ADD COLUMN `readerContentAr` TEXT")
+            }
+        }
+
         @Volatile
         private var INSTANCE: NabdhDatabase? = null
 
@@ -46,7 +54,7 @@ abstract class NabdhDatabase : RoomDatabase() {
                     NabdhDatabase::class.java,
                     "nabdh_news_db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

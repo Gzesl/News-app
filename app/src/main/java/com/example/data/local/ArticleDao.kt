@@ -26,6 +26,15 @@ interface ArticleDao {
     @Query("UPDATE articles SET aiSummaryBullet1 = :bullet1, aiSummaryBullet2 = :bullet2 WHERE id = :articleId")
     suspend fun updateAiSummary(articleId: String, bullet1: String, bullet2: String)
 
+    @Query("UPDATE articles SET titleAr = :titleAr WHERE id = :articleId")
+    suspend fun updateArabicTitle(articleId: String, titleAr: String)
+
+    @Query("UPDATE articles SET readerContentAr = :content WHERE id = :articleId")
+    suspend fun updateReaderContent(articleId: String, content: String)
+
+    @Query("SELECT * FROM articles WHERE id = :articleId LIMIT 1")
+    suspend fun getArticleById(articleId: String): ArticleEntity?
+
     @Query("DELETE FROM articles WHERE fetchedAtMillis < :olderThanMillis AND isRead = 1")
     suspend fun pruneOldReadArticles(olderThanMillis: Long)
 

@@ -7,12 +7,15 @@ import com.example.data.local.CustomSourceDao
 import com.example.data.local.CustomSourceEntity
 import com.example.data.preferences.NewsLanguage
 import com.example.data.preferences.SecurePreferencesRepository
+import com.example.data.remote.ArabicArticle
+import com.example.data.remote.ArticleContentExtractor
 import com.example.data.remote.ChatHistoryTurn
 import com.example.data.remote.CustomSourceFetcher
 import com.example.data.remote.DailyBriefingDigest
 import com.example.data.remote.GeminiModelSettings
 import com.example.data.remote.GeminiRestClient
 import com.example.data.remote.GoogleNewsRssFetcher
+import com.example.data.remote.GoogleNewsRssParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -32,6 +35,7 @@ class NewsRepository(
     private val customSourceDao: CustomSourceDao,
     private val rssFetcher: GoogleNewsRssFetcher = GoogleNewsRssFetcher(),
     private val customSourceFetcher: CustomSourceFetcher = CustomSourceFetcher(),
+    private val contentExtractor: ArticleContentExtractor = ArticleContentExtractor(),
     private val geminiClient: GeminiRestClient = GeminiRestClient(
         settingsProvider = { preferences.getGeminiModelSettings() }
     )
@@ -114,8 +118,10 @@ class NewsRepository(
         if (summarizeNew) {
             val apiKey = preferences.getGeminiApiKey()
             if (!apiKey.isNullOrBlank()) {
-                val recent = articleDao.getTopArticles(20)
-                val unsummarized = recent.filter { !it.hasAiSummary && !isMuted(it, muted) }.take(6)
+                val recent = articleDao.getTopArticles(40)
+                // Arabic headlines first, so the feed reads in Arabic right after refreshing.
+                translateTitles(apiKey, recent)
+                val unsummarized = recent.take(20).filter { !it.hasAiSummary && !isMuted(it, muted) }.take(8)
                 if (unsummarized.isNotEmpty()) {
                     val sumResult = geminiClient.summarizeArticlesBatch(apiKey, unsummarized)
                     sumResult.getOrNull()?.forEach { res ->
@@ -137,7 +143,86 @@ class NewsRepository(
             ?: return Result.failure(result.exceptionOrNull() ?: IllegalStateException("تعذر تلخيص الخبر."))
 
         articleDao.updateAiSummary(item.id, item.bullet1, item.bullet2)
+        translateTitles(apiKey, listOf(article))
         return Result.success(Unit)
+    }
+
+    /** True when [article]'s headline is not Arabic and has no cached translation yet. */
+    private fun needsTitleTranslation(article: ArticleEntity): Boolean =
+        article.titleAr.isNullOrBlank() && !isArabicText(article.title)
+
+    private fun isArabicText(text: String): Boolean =
+        GoogleNewsRssParser.detectLanguage(text, fallback = "ar") == "ar"
+
+    /** Translates (and caches in Room) non-Arabic headlines, in batches of 20. Failures are silent. */
+    private suspend fun translateTitles(apiKey: String, articles: List<ArticleEntity>) {
+        articles.filter(::needsTitleTranslation)
+            .take(MAX_TITLE_TRANSLATIONS_PER_REFRESH)
+            .chunked(20)
+            .forEach { batch ->
+                val result = geminiClient.translateTitlesBatch(apiKey, batch).getOrNull() ?: return
+                val ids = batch.map { it.id }.toSet()
+                result.filterKeys { it in ids }.forEach { (id, titleAr) ->
+                    articleDao.updateArabicTitle(id, titleAr)
+                }
+            }
+    }
+
+    /**
+     * Content for the in-app reader: the article's full text extracted from its web page and
+     * rewritten/translated into Arabic paragraphs (cached in Room). Arabic pages are shown as
+     * extracted, without needing Gemini. When the page can't be extracted, Gemini writes a
+     * short Arabic overview from the RSS snippet and summary instead (not cached).
+     */
+    suspend fun loadArabicReader(articleId: String, forceRefresh: Boolean = false): Result<ArabicArticle> {
+        val article = articleDao.getArticleById(articleId)
+            ?: return Result.failure(IllegalStateException("لم يعد هذا الخبر متوفراً."))
+
+        if (!forceRefresh) {
+            article.readerContentAr?.let { cached ->
+                runCatching { ArabicArticle.fromJson(cached) }.getOrNull()
+                    ?.takeIf { it.paragraphs.isNotEmpty() }
+                    ?.let { return Result.success(it) }
+            }
+        }
+
+        val extracted = contentExtractor.extract(article.link)
+        val apiKey = preferences.getGeminiApiKey()
+
+        // Arabic article: show the extracted text as is (fast, faithful, no API key needed).
+        if (extracted != null && isArabicText(extracted.text)) {
+            val content = ArabicArticle(title = article.displayTitle, paragraphs = extracted.paragraphs)
+            articleDao.updateReaderContent(article.id, content.toJson())
+            return Result.success(content)
+        }
+
+        if (apiKey.isNullOrBlank()) {
+            return Result.failure(
+                IllegalStateException("أضف مفتاح Gemini API في تبويب «اهتماماتي» لعرض هذا الخبر مترجماً إلى العربية داخل التطبيق.")
+            )
+        }
+
+        val fallbackContext = buildString {
+            if (!article.titleAr.isNullOrBlank()) appendLine("العنوان بالعربية: ${article.titleAr}")
+            if (article.snippet.isNotBlank()) appendLine("المقتطف: ${article.snippet}")
+            article.aiSummaryBullet1?.takeIf { it.isNotBlank() }?.let { appendLine("ملخص: $it") }
+            article.aiSummaryBullet2?.takeIf { it.isNotBlank() }?.let { appendLine("ملخص: $it") }
+        }
+        val result = geminiClient.formatArticleArabic(
+            apiKey = apiKey,
+            title = extracted?.title?.takeIf { it.isNotBlank() } ?: article.title,
+            source = article.source,
+            articleText = extracted?.text.orEmpty(),
+            fallbackContext = fallbackContext
+        )
+        val content = result.getOrElse { return Result.failure(it) }
+            .let { it.copy(title = it.title.ifBlank { article.displayTitle }, isFullText = extracted != null) }
+
+        if (content.isFullText) articleDao.updateReaderContent(article.id, content.toJson())
+        if (article.titleAr.isNullOrBlank() && !isArabicText(article.title) && content.title.isNotBlank()) {
+            articleDao.updateArabicTitle(article.id, content.title)
+        }
+        return Result.success(content)
     }
 
     suspend fun markAsRead(articleId: String) {
@@ -319,6 +404,7 @@ class NewsRepository(
             val k = kw.trim()
             k.isNotEmpty() && (
                 article.title.contains(k, ignoreCase = true) ||
+                    article.titleAr.orEmpty().contains(k, ignoreCase = true) ||
                     article.snippet.contains(k, ignoreCase = true) ||
                     article.source.contains(k, ignoreCase = true)
                 )
@@ -339,5 +425,9 @@ class NewsRepository(
                 }
             })
         }.toString()
+    }
+
+    private companion object {
+        const val MAX_TITLE_TRANSLATIONS_PER_REFRESH = 40
     }
 }

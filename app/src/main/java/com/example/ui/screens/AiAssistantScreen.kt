@@ -181,7 +181,7 @@ fun AiAssistantScreen(
                                 color = AiSparkleViolet
                             )
                             Text(
-                                text = article.title,
+                                text = article.displayTitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextPrimary,
                                 maxLines = 2,
