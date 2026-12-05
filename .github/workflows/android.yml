@@ -35,7 +35,7 @@ jobs:
         run: chmod +x gradlew
 
       # app/build.gradle.kts signs debug builds with ./debug.keystore, which is
-      # gitignored (AI Studio injects it). Restore the permanent keystore from the
+      # gitignored. Restore the permanent keystore from the
       # DEBUG_KEYSTORE_BASE64 secret so every build has the same signature; only
       # when the secret is empty, fall back to a temporary keystore.
       - name: Prepare debug keystore
