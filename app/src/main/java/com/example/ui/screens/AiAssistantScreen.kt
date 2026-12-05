@@ -62,14 +62,15 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.ChatMessageUi
 import com.example.ui.NabdhUiState
+import com.example.ui.theme.OnAmber
 import com.example.ui.theme.AiSparkleContainer
 import com.example.ui.theme.AiSparkleViolet
-import com.example.ui.theme.OneUiBlue
-import com.example.ui.theme.OneUiBlueBright
-import com.example.ui.theme.OneUiBlueContainer
-import com.example.ui.theme.OneUiBorderSubtle
-import com.example.ui.theme.OneUiCardDark
-import com.example.ui.theme.OneUiCardElevated
+import com.example.ui.theme.Amber
+import com.example.ui.theme.AmberBright
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.SlateSurface
+import com.example.ui.theme.SlateElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -133,9 +134,9 @@ fun AiAssistantScreen(
                 )
             }
             Surface(
-                color = OneUiCardElevated,
+                color = SlateElevated,
                 shape = CircleShape,
-                border = BorderStroke(1.dp, OneUiBorderSubtle)
+                border = BorderStroke(1.dp, Hairline)
             ) {
                 IconButton(
                     onClick = onClearChat,
@@ -155,7 +156,7 @@ fun AiAssistantScreen(
             uiState.focusedArticle?.let { article ->
                 Surface(
                     color = AiSparkleContainer,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, AiSparkleViolet.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -206,9 +207,9 @@ fun AiAssistantScreen(
 
         if (!uiState.hasApiKey) {
             Surface(
-                color = OneUiCardElevated,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, OneUiBlue.copy(alpha = 0.35f)),
+                color = SlateElevated,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Amber.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -221,7 +222,7 @@ fun AiAssistantScreen(
                     Icon(
                         imageVector = Icons.Rounded.Key,
                         contentDescription = null,
-                        tint = OneUiBlueBright
+                        tint = AmberBright
                     )
                     Text(
                         text = "أضف مفتاح Gemini API المجاني لتفعيل المحادثة الذكية.",
@@ -260,9 +261,9 @@ fun AiAssistantScreen(
                         horizontalArrangement = Arrangement.End
                     ) {
                         Surface(
-                            color = OneUiCardDark,
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, OneUiBorderSubtle)
+                            color = SlateSurface,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Hairline)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -275,7 +276,7 @@ fun AiAssistantScreen(
                                     color = AiSparkleViolet
                                 )
                                 Text(
-                                    text = "يفكر نبض...",
+                                    text = "يفكر مساعد حديث الساعة...",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
@@ -289,7 +290,7 @@ fun AiAssistantScreen(
                 item(key = "assistant_error") {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -319,10 +320,10 @@ fun AiAssistantScreen(
                         )
                     },
                     colors = SuggestionChipDefaults.suggestionChipColors(
-                        containerColor = OneUiCardDark
+                        containerColor = SlateSurface
                     ),
-                    border = BorderStroke(1.dp, OneUiBorderSubtle),
-                    shape = RoundedCornerShape(50)
+                    border = BorderStroke(1.dp, Hairline),
+                    shape = RoundedCornerShape(6.dp)
                 )
             }
         }
@@ -347,12 +348,12 @@ fun AiAssistantScreen(
                 },
                 singleLine = false,
                 maxLines = 4,
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = OneUiCardDark,
-                    unfocusedContainerColor = OneUiCardDark,
-                    focusedBorderColor = OneUiBlue,
-                    unfocusedBorderColor = OneUiBorderSubtle,
+                    focusedContainerColor = SlateSurface,
+                    unfocusedContainerColor = SlateSurface,
+                    focusedBorderColor = Amber,
+                    unfocusedBorderColor = Hairline,
                     focusedTextColor = TextPrimary,
                     unfocusedTextColor = TextPrimary
                 ),
@@ -371,7 +372,7 @@ fun AiAssistantScreen(
             )
 
             Surface(
-                color = if (inputText.isNotBlank() && !uiState.isAssistantTyping) OneUiBlue else OneUiCardElevated,
+                color = if (inputText.isNotBlank() && !uiState.isAssistantTyping) Amber else SlateElevated,
                 shape = CircleShape,
                 modifier = Modifier.size(52.dp)
             ) {
@@ -388,7 +389,7 @@ fun AiAssistantScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Send,
                         contentDescription = stringResource(R.string.send_message),
-                        tint = if (inputText.isNotBlank()) Color.White else TextMuted
+                        tint = if (inputText.isNotBlank()) OnAmber else TextMuted
                     )
                 }
             }
@@ -406,7 +407,7 @@ private fun ChatBubble(
         horizontalArrangement = if (message.isUser) Arrangement.Start else Arrangement.End
     ) {
         Surface(
-            color = if (message.isUser) OneUiBlueContainer else OneUiCardDark,
+            color = if (message.isUser) AmberContainer else SlateSurface,
             shape = RoundedCornerShape(
                 topStart = 22.dp,
                 topEnd = 22.dp,
@@ -415,7 +416,7 @@ private fun ChatBubble(
             ),
             border = BorderStroke(
                 1.dp,
-                if (message.isUser) OneUiBlue.copy(alpha = 0.45f) else OneUiBorderSubtle
+                if (message.isUser) Amber.copy(alpha = 0.45f) else Hairline
             ),
             modifier = Modifier.widthIn(max = 320.dp)
         ) {
@@ -448,7 +449,7 @@ private fun ChatBubble(
                                 )
                             }
                             Text(
-                                text = "نبض AI",
+                                text = "مساعد حديث الساعة",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = AiSparkleViolet
                             )

@@ -76,7 +76,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: v${{ env.APP_VERSION_NAME }}
-          name: نبض ${{ env.APP_VERSION_NAME }}
+          name: حديث الساعة ${{ env.APP_VERSION_NAME }}
           target_commitish: ${{ github.sha }}
           body: |
             Automatic build ${{ env.APP_VERSION_NAME }} (versionCode ${{ env.APP_VERSION_CODE }}) from ${{ github.sha }}.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- «حديث الساعة» mark: a speech bubble (حديث) holding a clock (الساعة). Generated. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#F2A93B" android:fillType="evenOdd"
+        android:pathData="M45.57,72.86 L32.47,77.66 L34.92,63.92 A22.5,22.5 0 1,1 45.57,72.86 Z M54.0,35.5 A16.5,16.5 0 1,1 54.0,68.5 A16.5,16.5 0 1,1 54.0,35.5 Z" />
+    <path android:strokeColor="#F2A93B" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M54.00,40.70 L54.00,37.90" />
+    <path android:strokeColor="#F2A93B" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M65.30,52.00 L68.10,52.00" />
+    <path android:strokeColor="#F2A93B" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M54.00,63.30 L54.00,66.10" />
+    <path android:strokeColor="#F2A93B" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M42.70,52.00 L39.90,52.00" />
+    <path android:strokeColor="#F2A93B" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M54.0,52.0 L54.00,42.40" />
+    <path android:strokeColor="#F2A93B" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M54.0,52.0 L47.42,48.20" />
+    <path android:fillColor="#E5484D" android:pathData="M51.4,52.0 A2.6,2.6 0 1,1 56.6,52.0 A2.6,2.6 0 1,1 51.4,52.0 Z" />
+</vector>

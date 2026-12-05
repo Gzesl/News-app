@@ -128,7 +128,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ChatMessageUi(
                 id = "welcome",
                 isUser = false,
-                text = "أهلاً بك في «نبض». أنا على اطلاع دائم بجميع أخبار اليوم الملتقطة في خلاصتك. اسألني عن أي خبر أو اطلب تحليلاً لأي موضوع!"
+                text = "أهلاً بك في «حديث الساعة». أنا على اطلاع دائم بجميع أخبار اليوم الملتقطة في خلاصتك. اسألني عن أي خبر أو اطلب تحليلاً لأي موضوع!"
             )
         )
     )

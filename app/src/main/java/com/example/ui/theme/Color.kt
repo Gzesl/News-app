@@ -2,23 +2,38 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val AmoledBlack = Color(0xFF000000)
-val OneUiCardDark = Color(0xFF131417)
-val OneUiCardElevated = Color(0xFF1C1D22)
-val OneUiPillSurface = Color(0xFF24262E)
-val OneUiBorderSubtle = Color(0xFF2A2C36)
+// «حديث الساعة» — editorial / broadcast identity: deep charcoal & slate surfaces,
+// warm amber-gold accent, crisp hairline dividers, warm off-white type.
 
-val OneUiBlue = Color(0xFF3E8BFF)
-val OneUiBlueBright = Color(0xFF66ADFF)
-val OneUiBlueContainer = Color(0xFF102447)
+/** App background (deep charcoal ink). */
+val InkBackground = Color(0xFF0F1115)
+/** Cards and bars. */
+val SlateSurface = Color(0xFF171A20)
+/** Raised blocks inside cards (summary box, inputs). */
+val SlateElevated = Color(0xFF1F232B)
+/** Chips / pills. */
+val SlatePill = Color(0xFF282D37)
+/** Crisp 1dp dividers and outlines. */
+val Hairline = Color(0xFF2E3440)
 
-val AiSparkleViolet = Color(0xFFA78BFA)
-val AiSparkleContainer = Color(0xFF19152B)
-val AiEmerald = Color(0xFF34D399)
-val AiEmeraldContainer = Color(0xFF0E2B22)
+/** Primary accent: broadcast amber-gold. */
+val Amber = Color(0xFFF2A93B)
+val AmberBright = Color(0xFFFFC66E)
+val AmberContainer = Color(0xFF33260F)
+/** Text/icons on top of [Amber]. */
+val OnAmber = Color(0xFF1B1408)
 
-val TextPrimary = Color(0xFFF5F7FC)
-val TextSecondary = Color(0xFFA3A9BA)
-val TextMuted = Color(0xFF6E7485)
+/** "Live" / breaking red used sparingly (on-air dot, masthead). */
+val LiveRed = Color(0xFFE5484D)
+
+/** AI accent: cool teal, distinct from the amber brand color. */
+val AiSparkleViolet = Color(0xFF6FD3C6)
+val AiSparkleContainer = Color(0xFF112624)
+val AiEmerald = Color(0xFF5BD68E)
+val AiEmeraldContainer = Color(0xFF12291C)
+
+val TextPrimary = Color(0xFFF4EFE6)
+val TextSecondary = Color(0xFFB5AFA4)
+val TextMuted = Color(0xFF7F7A71)
 val ErrorRed = Color(0xFFFF6B6B)
 val ErrorRedContainer = Color(0xFF331416)

@@ -49,13 +49,14 @@ import com.example.data.local.CustomSourceEntity
 import com.example.data.local.SourceFeedType
 import com.example.ui.KeyStatusUi
 import com.example.ui.SourceTestUi
+import com.example.ui.theme.OnAmber
 import com.example.ui.theme.AiEmerald
-import com.example.ui.theme.OneUiBlue
-import com.example.ui.theme.OneUiBlueBright
-import com.example.ui.theme.OneUiBlueContainer
-import com.example.ui.theme.OneUiBorderSubtle
-import com.example.ui.theme.OneUiCardDark
-import com.example.ui.theme.OneUiCardElevated
+import com.example.ui.theme.Amber
+import com.example.ui.theme.AmberBright
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.SlateSurface
+import com.example.ui.theme.SlateElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -88,7 +89,7 @@ fun CustomSourcesCard(
     pendingDelete?.let { source ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            containerColor = OneUiCardDark,
+            containerColor = SlateSurface,
             title = { Text("حذف «${source.name}»؟", color = TextPrimary) },
             text = { Text("سيتم حذف الموقع وأخباره المحفوظة من الجهاز.", color = TextSecondary) },
             confirmButton = {
@@ -104,20 +105,20 @@ fun CustomSourcesCard(
     }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = OneUiCardElevated,
-        unfocusedContainerColor = OneUiCardElevated,
-        focusedBorderColor = OneUiBlue,
-        unfocusedBorderColor = OneUiBorderSubtle,
+        focusedContainerColor = SlateElevated,
+        unfocusedContainerColor = SlateElevated,
+        focusedBorderColor = Amber,
+        unfocusedBorderColor = Hairline,
         focusedTextColor = TextPrimary,
         unfocusedTextColor = TextPrimary,
-        focusedLabelColor = OneUiBlueBright,
+        focusedLabelColor = AmberBright,
         unfocusedLabelColor = TextSecondary
     )
 
     Surface(
-        color = OneUiCardDark,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, OneUiBorderSubtle),
+        color = SlateSurface,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Hairline),
         modifier = modifier
             .fillMaxWidth()
             .testTag("custom_sources_card")
@@ -130,7 +131,7 @@ fun CustomSourcesCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(imageVector = Icons.Rounded.Public, contentDescription = null, tint = OneUiBlueBright)
+                Icon(imageVector = Icons.Rounded.Public, contentDescription = null, tint = AmberBright)
                 Text(
                     text = "المواقع والمصادر المخصصة",
                     style = MaterialTheme.typography.titleMedium,
@@ -148,7 +149,7 @@ fun CustomSourcesCard(
                 onValueChange = { nameInput = it },
                 label = { Text("اسم الموقع (اختياري)") },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = fieldColors,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier
@@ -161,7 +162,7 @@ fun CustomSourcesCard(
                 label = { Text("رابط الموقع أو خلاصة RSS") },
                 placeholder = { Text("example.com أو https://example.com/feed", color = TextMuted) },
                 singleLine = true,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                 modifier = Modifier
@@ -174,15 +175,15 @@ fun CustomSourcesCard(
                     onAdd(nameInput, urlInput)
                 },
                 enabled = urlInput.isNotBlank() && !adding,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = OneUiBlue),
+                shape = RoundedCornerShape(6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("add_custom_source_button")
             ) {
                 if (adding) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = OnAmber)
                     Text("  جارٍ البحث عن خلاصة الموقع...")
                 } else {
                     Icon(imageVector = Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -234,8 +235,8 @@ private fun CustomSourceRow(
     onDelete: () -> Unit
 ) {
     Surface(
-        color = OneUiCardElevated,
-        shape = RoundedCornerShape(18.dp),
+        color = SlateElevated,
+        shape = RoundedCornerShape(10.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("custom_source_row_${source.id}")
@@ -251,7 +252,7 @@ private fun CustomSourceRow(
                 Icon(
                     imageVector = if (source.type == SourceFeedType.WEBSITE) Icons.Rounded.Public else Icons.Rounded.RssFeed,
                     contentDescription = null,
-                    tint = if (source.isEnabled) OneUiBlueBright else TextMuted,
+                    tint = if (source.isEnabled) AmberBright else TextMuted,
                     modifier = Modifier.size(18.dp)
                 )
                 Column(modifier = Modifier.weight(1f)) {
@@ -275,8 +276,8 @@ private fun CustomSourceRow(
                     onCheckedChange = onToggle,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = OneUiBlue,
-                        uncheckedTrackColor = OneUiCardDark
+                        checkedTrackColor = Amber,
+                        uncheckedTrackColor = SlateSurface
                     ),
                     modifier = Modifier.testTag("custom_source_switch_${source.id}")
                 )
@@ -293,21 +294,21 @@ private fun CustomSourceRow(
                 OutlinedButton(
                     onClick = onTest,
                     enabled = !testing,
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, OneUiBorderSubtle),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, Hairline),
                     modifier = Modifier.testTag("custom_source_test_${source.id}")
                 ) {
                     if (testing) {
-                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = OneUiBlueBright)
+                        CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = AmberBright)
                     } else {
-                        Text("اختبار الموقع", color = OneUiBlueBright, style = MaterialTheme.typography.labelMedium)
+                        Text("اختبار الموقع", color = AmberBright, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
 
             testResult?.let { result ->
                 Surface(
-                    color = if (result.success) OneUiBlueContainer else MaterialTheme.colorScheme.errorContainer,
+                    color = if (result.success) AmberContainer else MaterialTheme.colorScheme.errorContainer,
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text(
