@@ -306,9 +306,9 @@ private fun ReaderFailed(article: ArticleEntity, message: String, onRetry: () ->
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         ReaderNotice(message)
         SummaryPreview(article)
-        if (!article.hasAiSummary && article.snippet.isNotBlank()) {
+        if (!article.hasAiSummary && article.displaySnippet.isNotBlank()) {
             Text(
-                text = article.snippet,
+                text = article.displaySnippet,
                 style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
                 color = TextPrimary
             )

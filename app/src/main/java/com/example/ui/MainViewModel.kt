@@ -23,6 +23,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
@@ -273,9 +277,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = NabdhUiState()
     )
 
+    /** Ids already sent for translation / summarizing, so a failure doesn't loop. */
+    private val arabicTitleAttempted = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val arabicSummaryAttempted = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     init {
         viewModelScope.launch { repository.migrateGeminiModelPreference() }
         refreshFeed()
+        keepVisibleFeedArabic()
+    }
+
+    /**
+     * Whatever the user is looking at (either tab, any chip) gets Arabic headlines and
+     * «ملخص ذكي» summaries automatically, a short while after the list settles.
+     */
+    private fun keepVisibleFeedArabic() {
+        viewModelScope.launch {
+            uiState
+                .map { state -> if (state.hasApiKey) state.articles.take(VISIBLE_ARABIC_WINDOW) else emptyList() }
+                .distinctUntilChanged()
+                // Process the latest list after each pass; never cancel a pass midway (a saved
+                // translation re-emits the feed, which must not abort the summaries in flight).
+                .conflate()
+                .collect { visible ->
+                    if (visible.isEmpty()) return@collect
+                    delay(700)
+                    val titles = visible.filter {
+                        it.titleAr.isNullOrBlank() && it.language != "ar" && arabicTitleAttempted.add(it.id)
+                    }
+                    val summaries = visible.take(SUMMARY_WINDOW).filter {
+                        !it.hasAiSummary && it.id !in _summarizingIds.value && arabicSummaryAttempted.add(it.id)
+                    }.take(6)
+                    if (titles.isEmpty() && summaries.isEmpty()) return@collect
+                    _summarizingIds.update { it + summaries.map { a -> a.id } }
+                    try {
+                        repository.ensureArabicFor(titles, summarizeLimit = 0)
+                        repository.ensureArabicFor(summaries, summarizeLimit = summaries.size)
+                    } finally {
+                        _summarizingIds.update { it - summaries.map { a -> a.id }.toSet() }
+                    }
+                }
+        }
     }
 
     fun selectTab(tab: MainTab) {
@@ -643,4 +685,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val keyStatus: KeyStatusUi,
         val readerArticle: ArticleEntity?
     )
+
+    private companion object {
+        const val VISIBLE_ARABIC_WINDOW = 40
+        const val SUMMARY_WINDOW = 12
+    }
 }

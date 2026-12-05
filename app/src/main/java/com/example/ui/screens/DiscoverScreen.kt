@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Language
 import com.example.data.local.CustomSourceEntity
+import com.example.data.remote.GoogleNewsRssParser
 import com.example.ui.FeedMode
 import com.example.ui.components.CustomSourcesCard
 import androidx.compose.ui.Alignment
@@ -524,18 +525,22 @@ private fun ArticleDiscoverCard(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
-                    Surface(
-                        color = SlateElevated,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = article.topic,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
+                    // Added sites use their name as both source and topic: show one badge only.
+                    val topicIsSource = article.topic.trim().equals(article.source.trim(), ignoreCase = true)
+                    if (article.topic.isNotBlank() && !topicIsSource) {
+                        Surface(
+                            color = SlateElevated,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = article.topic,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
 
@@ -675,11 +680,13 @@ private fun ArticleDiscoverCard(
                             }
                         }
                         else -> {
-                            // A translated article's snippet is in the original language: keep
-                            // the card Arabic and let the summarize button produce the summary.
-                            if (article.snippet.isNotBlank() && !article.isTranslated) {
+                            // Only a clean snippet (no "Article URL:/Comments URL:" boilerplate),
+                            // and only in Arabic when Gemini can produce the Arabic summary.
+                            val snippet = article.displaySnippet
+                            val snippetIsArabic = GoogleNewsRssParser.detectLanguage(snippet, fallback = "ar") == "ar"
+                            if (snippet.isNotBlank() && (snippetIsArabic || !hasApiKey)) {
                                 Text(
-                                    text = article.snippet,
+                                    text = snippet,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary,
                                     maxLines = 3,

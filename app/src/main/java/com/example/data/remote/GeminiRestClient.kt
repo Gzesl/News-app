@@ -117,14 +117,15 @@ class GeminiRestClient(
         if (articles.isEmpty()) return@withContext Result.success(emptyList())
 
         val promptBuilder = StringBuilder()
-        promptBuilder.appendLine("أنت محرر أخبار عربي محترف. لخّص كل خبر من الأخبار التالية باللغة العربية الفصحى الواضحة والمختصرة في نقطتين دقيقتين ومفيدتين (bullet1 و bullet2). إذا كان الخبر بالإنجليزية فترجم معناه ولخصه بالعربية مباشرة.")
+        promptBuilder.appendLine("أنت محرر أخبار عربي محترف. لخّص كل خبر من الأخبار التالية باللغة العربية الفصحى الواضحة والمختصرة في نقطتين دقيقتين ومفيدتين (bullet1 و bullet2). إذا كان الخبر بالإنجليزية فترجم معناه ولخصه بالعربية مباشرة. إذا لم يتوفر مقتطف فاعتمد على العنوان وحده دون اختلاق تفاصيل، ولا تذكر روابط أو عدد النقاط والتعليقات.")
         promptBuilder.appendLine("الأخبار:")
         articles.forEach { article ->
             promptBuilder.appendLine("- id: ${article.id}")
             promptBuilder.appendLine("  المصدر: ${article.source}")
             promptBuilder.appendLine("  العنوان: ${article.title}")
-            if (article.snippet.isNotBlank()) {
-                promptBuilder.appendLine("  المقتطف: ${article.snippet}")
+            val snippet = article.displaySnippet
+            if (snippet.isNotBlank()) {
+                promptBuilder.appendLine("  المقتطف: $snippet")
             }
         }
 
@@ -389,14 +390,14 @@ class GeminiRestClient(
         if (focusedArticle != null) {
             systemBuilder.appendLine()
             systemBuilder.appendLine("الخبر المحدد الذي يركز عليه المستخدم حالياً:")
-            systemBuilder.appendLine("- العنوان: ${focusedArticle.title}")
+            systemBuilder.appendLine("- العنوان: ${focusedArticle.displayTitle}")
             systemBuilder.appendLine("- المصدر: ${focusedArticle.source}")
             systemBuilder.appendLine("- الموضوع: ${focusedArticle.topic}")
             if (!focusedArticle.aiSummaryBullet1.isNullOrBlank()) {
                 systemBuilder.appendLine("- ملخص: ${focusedArticle.aiSummaryBullet1} | ${focusedArticle.aiSummaryBullet2.orEmpty()}")
             }
-            if (focusedArticle.snippet.isNotBlank()) {
-                systemBuilder.appendLine("- التفاصيل المتاحة: ${focusedArticle.snippet}")
+            if (focusedArticle.displaySnippet.isNotBlank()) {
+                systemBuilder.appendLine("- التفاصيل المتاحة: ${focusedArticle.displaySnippet}")
             }
         }
         if (recentArticles.isNotEmpty()) {

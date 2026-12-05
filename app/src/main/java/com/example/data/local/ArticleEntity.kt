@@ -26,6 +26,10 @@ data class ArticleEntity(
     val displayTitle: String
         get() = titleAr?.takeIf { it.isNotBlank() } ?: title
 
+    /** [snippet] without feed boilerplate (hnrss "Article URL:/Comments URL:", bare links…). */
+    val displaySnippet: String
+        get() = com.example.data.remote.SnippetCleaner.clean(snippet)
+
     val isTranslated: Boolean
         get() = !titleAr.isNullOrBlank() && titleAr != title
 
