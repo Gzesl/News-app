@@ -102,8 +102,6 @@ fun InterestsSettingsScreen(
     onClearCache: () -> Unit,
     updateState: UpdateUiState,
     onCheckForUpdates: () -> Unit,
-    onSaveGitHubToken: (String) -> Unit,
-    onClearGitHubToken: () -> Unit,
     onOpenUpdateDialog: () -> Unit,
     onAddCustomSource: (String, String) -> Unit,
     onToggleCustomSource: (Long, Boolean) -> Unit,
@@ -390,7 +388,7 @@ fun InterestsSettingsScreen(
                                 color = TextPrimary
                             )
                             Text(
-                                text = "إذا توقف النموذج أو كان مشغولاً يُستخدم التالي: 3.5 Flash-Lite ← 3.8 Flash ← 3.5 Flash ← 2.5 Flash-Lite",
+                                text = "إذا توقف النموذج أو كان مشغولاً يُستخدم التالي: 3.5 Flash-Lite ← 3.8 Flash ← 3.5 Flash",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted
                             )
@@ -752,8 +750,6 @@ fun InterestsSettingsScreen(
             UpdateSettingsCard(
                 state = updateState,
                 onCheck = onCheckForUpdates,
-                onSaveToken = onSaveGitHubToken,
-                onClearToken = onClearGitHubToken,
                 onOpenDialog = onOpenUpdateDialog
             )
         }

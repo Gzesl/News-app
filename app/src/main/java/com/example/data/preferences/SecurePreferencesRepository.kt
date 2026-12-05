@@ -106,6 +106,16 @@ class SecurePreferencesRepository(private val context: Context) {
         context.nabdhDataStore.edit { prefs -> prefs[Keys.GEMINI_AUTO_FALLBACK] = enabled }
     }
 
+    /** One-time migration: a saved retired/unknown model (e.g. gemini-2.5-flash) becomes AUTO. */
+    suspend fun migrateGeminiModelPreference() {
+        context.nabdhDataStore.edit { prefs ->
+            val stored = prefs[Keys.GEMINI_MODEL] ?: return@edit
+            if (stored !in GeminiModels.SELECTABLE || GeminiModels.isRetired(stored)) {
+                prefs[Keys.GEMINI_MODEL] = GeminiModels.AUTO
+            }
+        }
+    }
+
     private fun readModelSettings(prefs: Preferences): GeminiModelSettings {
         val stored = prefs[Keys.GEMINI_MODEL]
         // Unknown / retired IDs saved by older versions fall back to automatic selection.

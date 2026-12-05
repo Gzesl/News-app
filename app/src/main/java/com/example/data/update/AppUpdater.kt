@@ -23,7 +23,6 @@ data class ReleaseInfo(
     val title: String,
     val notes: String,
     val apkName: String,
-    val apkApiUrl: String,
     val apkBrowserUrl: String,
     val apkSizeBytes: Long
 )
@@ -36,12 +35,11 @@ sealed interface UpdateCheckResult {
 class UpdateException(message: String) : IOException(message)
 
 /**
- * Checks GitHub Releases for a newer build of the app, downloads its APK into
- * `cacheDir/updates/` and builds the system package-installer intent.
+ * Checks the public GitHub Releases of the app (no token, no Authorization header) for a
+ * newer build, downloads its APK into `cacheDir/updates/` and builds the installer intent.
  */
 class AppUpdater(
     private val context: Context,
-    private val tokenStore: GitHubTokenStore,
     private val currentVersionName: String
 ) {
 
@@ -60,20 +58,14 @@ class AppUpdater(
                 .url(LATEST_RELEASE_URL)
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
-                .applyToken()
+                .header("User-Agent", "NabdhNews-Updater")
                 .build()
 
             client.newCall(request).execute().use { response ->
                 when (response.code) {
                     200 -> Unit
-                    401 -> throw UpdateException("رمز GitHub غير صالح أو منتهي الصلاحية.")
-                    403 -> throw UpdateException("رفض GitHub الطلب (قد يكون حد الطلبات قد تجاوز). حاول لاحقاً.")
-                    404 -> throw UpdateException(
-                        if (tokenStore.getToken() == null)
-                            "لم يتم العثور على إصدارات. إذا كان المستودع خاصاً فأضف رمز GitHub."
-                        else
-                            "لم يتم العثور على أي إصدار منشور بعد، أو أن الرمز لا يملك صلاحية القراءة."
-                    )
+                    403, 429 -> throw UpdateException("تم تجاوز حد طلبات GitHub مؤقتاً. حاول بعد قليل.")
+                    404 -> throw UpdateException("لا يوجد إصدار منشور للتطبيق بعد.")
                     else -> throw UpdateException("تعذر الاتصال بـ GitHub (رمز ${response.code}).")
                 }
                 val body = response.body?.string() ?: throw UpdateException("استجابة فارغة من GitHub.")
@@ -96,19 +88,10 @@ class AppUpdater(
                 val target = File(dir, "nabdh-${release.versionName}.apk")
                 val partial = File(dir, "${target.name}.part")
 
-                val token = tokenStore.getToken()
-                val request = if (token != null) {
-                    // Private repos: download through the API with auth. GitHub answers with a
-                    // redirect to a signed URL; OkHttp drops the Authorization header on the
-                    // cross-host redirect, as the storage host requires.
-                    Request.Builder()
-                        .url(release.apkApiUrl)
-                        .header("Accept", "application/octet-stream")
-                        .header("Authorization", "Bearer $token")
-                        .build()
-                } else {
-                    Request.Builder().url(release.apkBrowserUrl).build()
-                }
+                val request = Request.Builder()
+                    .url(release.apkBrowserUrl)
+                    .header("User-Agent", "NabdhNews-Updater")
+                    .build()
 
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
@@ -164,11 +147,6 @@ class AppUpdater(
         }
     }
 
-    private fun Request.Builder.applyToken(): Request.Builder {
-        val token = tokenStore.getToken() ?: return this
-        return header("Authorization", "Bearer $token")
-    }
-
     private fun parseRelease(json: JSONObject): ReleaseInfo {
         val tag = json.optString("tag_name").ifBlank { throw UpdateException("الإصدار لا يحتوي على وسم.") }
         val assets = json.optJSONArray("assets")
@@ -189,7 +167,6 @@ class AppUpdater(
             title = json.optString("name").ifBlank { tag },
             notes = json.optString("body"),
             apkName = apk.optString("name"),
-            apkApiUrl = apk.optString("url"),
             apkBrowserUrl = apk.optString("browser_download_url"),
             apkSizeBytes = apk.optLong("size", -1L)
         )
