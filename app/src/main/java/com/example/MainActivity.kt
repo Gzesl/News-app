@@ -392,6 +392,11 @@ private fun TabContent(
             onAskAi = viewModel::askAiAboutArticle,
             onGoToSettings = { viewModel.selectTab(MainTab.INTERESTS) },
             onDismissError = viewModel::dismissFeedError,
+            onSelectFeedMode = viewModel::selectFeedMode,
+            onAddSource = viewModel::addCustomSource,
+            onToggleSource = viewModel::setCustomSourceEnabled,
+            onDeleteSource = viewModel::deleteCustomSource,
+            onTestSource = viewModel::testCustomSource,
             modifier = modifier
         )
 
