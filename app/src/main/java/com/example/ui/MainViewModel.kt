@@ -9,6 +9,7 @@ import com.example.data.local.NabdhDatabase
 import com.example.data.local.SourceFeedType
 import com.example.data.preferences.NewsLanguage
 import com.example.data.preferences.SecurePreferencesRepository
+import com.example.data.remote.ArabicArticle
 import com.example.data.remote.ChatHistoryTurn
 import com.example.data.remote.GeminiModelSettings
 import com.example.data.repository.CachedBriefing
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 enum class MainTab {
@@ -28,6 +30,13 @@ enum class MainTab {
     BRIEFING,
     ASSISTANT,
     INTERESTS
+}
+
+/** State of the in-app Arabic reader opened by «قراءة الخبر». */
+sealed interface ReaderContentState {
+    data object Loading : ReaderContentState
+    data class Ready(val content: ArabicArticle) : ReaderContentState
+    data class Failed(val message: String) : ReaderContentState
 }
 
 sealed interface BriefingUiState {
@@ -123,6 +132,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _assistantError = MutableStateFlow<String?>(null)
     private val _keyStatus = MutableStateFlow<KeyStatusUi>(KeyStatusUi.Idle)
     private val _readerArticle = MutableStateFlow<ArticleEntity?>(null)
+    private val _readerContent = MutableStateFlow<ReaderContentState>(ReaderContentState.Loading)
+    val readerContent: StateFlow<ReaderContentState> = _readerContent.asStateFlow()
+    private var readerJob: Job? = null
     private val _sourceStatus = MutableStateFlow<KeyStatusUi>(KeyStatusUi.Idle)
     private val _testingSourceIds = MutableStateFlow<Set<Long>>(emptySet())
     private val _sourceTestResults = MutableStateFlow<Map<Long, SourceTestUi>>(emptyMap())
@@ -281,13 +293,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openArticleReader(article: ArticleEntity) {
         _readerArticle.value = article
+        loadReaderContent(article.id, forceRefresh = false)
         viewModelScope.launch {
             repository.markAsRead(article.id)
         }
     }
 
+    fun retryArticleReader() {
+        val article = _readerArticle.value ?: return
+        loadReaderContent(article.id, forceRefresh = true)
+    }
+
+    private fun loadReaderContent(articleId: String, forceRefresh: Boolean) {
+        readerJob?.cancel()
+        _readerContent.value = ReaderContentState.Loading
+        readerJob = viewModelScope.launch {
+            val result = repository.loadArabicReader(articleId, forceRefresh)
+            if (_readerArticle.value?.id != articleId) return@launch
+            _readerContent.value = result.fold(
+                onSuccess = { ReaderContentState.Ready(it) },
+                onFailure = { ReaderContentState.Failed(it.message ?: "تعذر تحميل الخبر.") }
+            )
+        }
+    }
+
     fun closeArticleReader() {
+        readerJob?.cancel()
         _readerArticle.value = null
+        _readerContent.value = ReaderContentState.Loading
     }
 
     fun askAiAboutArticle(article: ArticleEntity) {
@@ -297,7 +330,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val contextNotice = ChatMessageUi(
                 id = "ctx_${article.id}_${System.currentTimeMillis()}",
                 isUser = false,
-                text = "تم تحميل سياق الخبر: «${article.title}» (${article.source}). اسألني أي سؤال عنه أو اختر أحد الاقتراحات أدناه!"
+                text = "تم تحميل سياق الخبر: «${article.displayTitle}» (${article.source}). اسألني أي سؤال عنه أو اختر أحد الاقتراحات أدناه!"
             )
             current + contextNotice
         }

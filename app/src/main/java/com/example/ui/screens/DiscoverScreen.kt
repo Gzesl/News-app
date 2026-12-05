@@ -523,13 +523,28 @@ private fun ArticleDiscoverCard(
                 }
             }
 
-            // Headline
-            Text(
-                text = article.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
-                modifier = Modifier.alpha(contentAlpha)
-            )
+            // Headline: the Arabic translation (when the source isn't Arabic) is prominent,
+            // the original headline stays visible but subtle.
+            Column(
+                modifier = Modifier.alpha(contentAlpha),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = article.displayTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary
+                )
+                if (article.isTranslated) {
+                    Text(
+                        text = article.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("original_title_${article.id}")
+                    )
+                }
+            }
 
             // 2-Bullet Arabic AI Summary Box
             Surface(
@@ -590,7 +605,9 @@ private fun ArticleDiscoverCard(
                             }
                         }
                         else -> {
-                            if (article.snippet.isNotBlank()) {
+                            // A translated article's snippet is in the original language: keep
+                            // the card Arabic and let the summarize button produce the summary.
+                            if (article.snippet.isNotBlank() && !article.isTranslated) {
                                 Text(
                                     text = article.snippet,
                                     style = MaterialTheme.typography.bodySmall,

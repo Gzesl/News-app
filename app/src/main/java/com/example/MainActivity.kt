@@ -207,9 +207,12 @@ fun NabdhApp(
     }
 
     uiState.readerArticle?.let { article ->
+        val readerContent by viewModel.readerContent.collectAsStateWithLifecycle()
         ArticleReaderDialog(
             article = article,
+            content = readerContent,
             onClose = { viewModel.closeArticleReader() },
+            onRetry = { viewModel.retryArticleReader() },
             onAskAi = { viewModel.askAiAboutArticle(it) }
         )
     }

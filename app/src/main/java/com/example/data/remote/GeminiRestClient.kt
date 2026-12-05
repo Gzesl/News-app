@@ -29,6 +29,33 @@ data class DailyBriefingDigest(
     val sections: List<BriefingTopicSection>
 )
 
+/** An article rewritten in Arabic for the in-app reader (cached as JSON in Room). */
+data class ArabicArticle(
+    val title: String,
+    val paragraphs: List<String>,
+    /** False when only the RSS snippet/summary was available (full text couldn't be fetched). */
+    val isFullText: Boolean = true
+) {
+    fun toJson(): String = JSONObject().apply {
+        put("title", title)
+        put("paragraphs", JSONArray(paragraphs))
+        put("isFullText", isFullText)
+    }.toString()
+
+    companion object {
+        fun fromJson(json: String): ArabicArticle {
+            val obj = JSONObject(json)
+            val arr = obj.optJSONArray("paragraphs") ?: JSONArray()
+            val paragraphs = (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotBlank() }
+            return ArabicArticle(
+                title = obj.optString("title").trim(),
+                paragraphs = paragraphs,
+                isFullText = obj.optBoolean("isFullText", true)
+            )
+        }
+    }
+}
+
 data class ChatHistoryTurn(
     val role: String, // "user" or "model"
     val text: String
@@ -236,6 +263,118 @@ class GeminiRestClient(
         }
         return DailyBriefingDigest(title = title, executiveSummary = exec, sections = sections)
     }
+
+    /** Translates non-Arabic headlines into natural Arabic. Returns id -> Arabic title. */
+    suspend fun translateTitlesBatch(
+        apiKey: String,
+        articles: List<ArticleEntity>
+    ): Result<Map<String, String>> = withContext(Dispatchers.IO) {
+        if (articles.isEmpty()) return@withContext Result.success(emptyMap())
+
+        val prompt = StringBuilder()
+        prompt.appendLine("أنت مترجم صحفي محترف. ترجم عناوين الأخبار التالية إلى عربية فصحى واضحة وطبيعية بأسلوب العناوين الصحفية العربية.")
+        prompt.appendLine("حافظ على أسماء الأعلام والأرقام بدقة، ولا تضف معلومات غير موجودة، وأزل اسم المصدر إن ظهر في نهاية العنوان.")
+        prompt.appendLine("العناوين:")
+        articles.forEach { a ->
+            prompt.appendLine("- id: ${a.id}")
+            prompt.appendLine("  title: ${a.title}")
+        }
+
+        val schema = JSONObject().apply {
+            put("type", "OBJECT")
+            put("properties", JSONObject().apply {
+                put("translations", JSONObject().apply {
+                    put("type", "ARRAY")
+                    put("items", JSONObject().apply {
+                        put("type", "OBJECT")
+                        put("properties", JSONObject().apply {
+                            put("id", JSONObject().put("type", "STRING"))
+                            put("titleAr", JSONObject().put("type", "STRING"))
+                        })
+                        put("required", JSONArray().put("id").put("titleAr"))
+                    })
+                })
+            })
+            put("required", JSONArray().put("translations"))
+        }
+
+        callWithFallback(apiKey, jsonRequest(prompt.toString(), schema, 0.2, 2048)).mapCatching { jsonText ->
+            val arr = JSONObject(jsonText).getJSONArray("translations")
+            buildMap {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    val id = obj.optString("id")
+                    val titleAr = obj.optString("titleAr").trim()
+                    if (id.isNotBlank() && titleAr.isNotBlank()) put(id, titleAr)
+                }
+            }
+        }
+    }
+
+    /**
+     * Turns extracted article text (any language) into a clean Arabic article for the in-app
+     * reader. When [articleText] is empty, writes a short Arabic overview from [fallbackContext].
+     */
+    suspend fun formatArticleArabic(
+        apiKey: String,
+        title: String,
+        source: String,
+        articleText: String,
+        fallbackContext: String
+    ): Result<ArabicArticle> = withContext(Dispatchers.IO) {
+        val prompt = StringBuilder()
+        if (articleText.isNotBlank()) {
+            prompt.appendLine("أنت محرر صحفي عربي محترف. أعد كتابة نص الخبر التالي بالعربية الفصحى الواضحة في فقرات مترابطة وسهلة القراءة.")
+            prompt.appendLine("إن كان النص بلغة أخرى فترجمه ترجمة أمينة وطبيعية. حافظ على كل الحقائق والأرقام والأسماء والاقتباسات، ولا تضف معلومات من عندك.")
+            prompt.appendLine("احذف ما لا يخص الخبر (الإعلانات، روابط «اقرأ أيضاً»، دعوات الاشتراك، حقوق النشر، قوائم التنقل).")
+            prompt.appendLine("اجعل كل فقرة من 2 إلى 4 جمل، واكتب عنواناً عربياً دقيقاً.")
+        } else {
+            prompt.appendLine("أنت محرر صحفي عربي محترف. تعذر جلب النص الكامل لهذا الخبر، فاكتب عرضاً عربياً موجزاً وواضحاً (فقرتين إلى ثلاث) اعتماداً فقط على المعلومات المتاحة أدناه، دون اختلاق أي تفاصيل.")
+            prompt.appendLine("اكتب عنواناً عربياً دقيقاً.")
+        }
+        prompt.appendLine()
+        prompt.appendLine("المصدر: $source")
+        prompt.appendLine("العنوان الأصلي: $title")
+        if (articleText.isNotBlank()) {
+            prompt.appendLine("نص الخبر:")
+            prompt.appendLine(articleText)
+        } else {
+            prompt.appendLine("المعلومات المتاحة:")
+            prompt.appendLine(fallbackContext)
+        }
+
+        val schema = JSONObject().apply {
+            put("type", "OBJECT")
+            put("properties", JSONObject().apply {
+                put("title", JSONObject().put("type", "STRING"))
+                put("paragraphs", JSONObject().apply {
+                    put("type", "ARRAY")
+                    put("items", JSONObject().put("type", "STRING"))
+                })
+            })
+            put("required", JSONArray().put("title").put("paragraphs"))
+        }
+
+        callWithFallback(apiKey, jsonRequest(prompt.toString(), schema, 0.3, 8192)).mapCatching { jsonText ->
+            val parsed = ArabicArticle.fromJson(jsonText)
+            if (parsed.paragraphs.isEmpty()) throw IllegalStateException("لم يُرجع Gemini نصاً للخبر.")
+            parsed
+        }
+    }
+
+    private fun jsonRequest(prompt: String, schema: JSONObject, temperature: Double, maxTokens: Int) =
+        JSONObject().apply {
+            put("contents", JSONArray().put(JSONObject().apply {
+                put("role", "user")
+                put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+            }))
+            put("generationConfig", JSONObject().apply {
+                put("responseMimeType", "application/json")
+                put("responseSchema", schema)
+                put("temperature", temperature)
+                put("maxOutputTokens", maxTokens)
+            })
+        }
 
     suspend fun chatWithNewsContext(
         apiKey: String,
