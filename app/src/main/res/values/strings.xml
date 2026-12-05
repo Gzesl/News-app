@@ -7,6 +7,11 @@
     <string name="nav_assistant">المساعد الذكي</string>
     <string name="nav_interests">اهتماماتي</string>
 
+    <string name="added_sources_tab">المواقع المضافة</string>
+    <string name="added_sources_subtitle">أخبار المواقع والمصادر التي أضفتها فقط</string>
+    <string name="manage_sources_title">إدارة المواقع المضافة</string>
+    <string name="no_added_sources_title">لم تضف أي موقع بعد</string>
+    <string name="no_added_sources_subtitle">أضف موقعاً أو رابط RSS من «إدارة المواقع المضافة» أعلاه، أو فعّل موقعاً موجوداً، ثم اسحب للتحديث.</string>
     <string name="discover_subtitle">خلاصتك الإخبارية الذكية حسب اهتماماتك</string>
     <string name="all_topics">الكل</string>
     <string name="unread_only">غير مقروء</string>

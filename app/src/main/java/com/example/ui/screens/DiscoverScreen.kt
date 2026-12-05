@@ -47,7 +47,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Language
+import com.example.data.local.CustomSourceEntity
+import com.example.ui.FeedMode
+import com.example.ui.components.CustomSourcesCard
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -91,15 +104,34 @@ fun DiscoverScreen(
     onAskAi: (ArticleEntity) -> Unit,
     onGoToSettings: () -> Unit,
     onDismissError: () -> Unit,
+    onSelectFeedMode: (FeedMode) -> Unit,
+    onAddSource: (name: String, url: String) -> Unit,
+    onToggleSource: (id: Long, enabled: Boolean) -> Unit,
+    onDeleteSource: (CustomSourceEntity) -> Unit,
+    onTestSource: (id: Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val pullState = rememberPullToRefreshState()
+    val sourcesMode = uiState.feedMode == FeedMode.SOURCES
+    var manageSourcesExpanded by rememberSaveable { mutableStateOf(false) }
+
+    // Back from «المواقع المضافة» returns to «اكتشف» before leaving the app.
+    BackHandler(enabled = sourcesMode) { onSelectFeedMode(FeedMode.DISCOVER) }
+
+    Column(modifier = modifier.fillMaxSize()) {
+    FeedModeSwitcher(
+        selected = uiState.feedMode,
+        sourcesCount = uiState.enabledSourceNames.size,
+        onSelect = onSelectFeedMode
+    )
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
         onRefresh = onRefresh,
         state = pullState,
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxSize(),
         indicator = {
             PullToRefreshDefaults.Indicator(
                 state = pullState,
@@ -125,18 +157,16 @@ fun DiscoverScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.nav_discover),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = stringResource(R.string.discover_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
-                    }
+                    Text(
+                        text = if (sourcesMode) {
+                            stringResource(R.string.added_sources_subtitle)
+                        } else {
+                            stringResource(R.string.discover_subtitle)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                        modifier = Modifier.weight(1f)
+                    )
                     Surface(
                         color = SlateElevated,
                         shape = CircleShape,
@@ -153,6 +183,21 @@ fun DiscoverScreen(
                             )
                         }
                     }
+                }
+            }
+
+            if (sourcesMode) {
+                item(key = "manage_sources") {
+                    ManageSourcesSection(
+                        uiState = uiState,
+                        // Open by default until the user has at least one site.
+                        expanded = manageSourcesExpanded || uiState.customSources.isEmpty(),
+                        onToggleExpanded = { manageSourcesExpanded = !manageSourcesExpanded },
+                        onAddSource = onAddSource,
+                        onToggleSource = onToggleSource,
+                        onDeleteSource = onDeleteSource,
+                        onTestSource = onTestSource
+                    )
                 }
             }
 
@@ -312,7 +357,7 @@ fun DiscoverScreen(
                         )
                     }
 
-                    val chipTopics = (uiState.favoriteTopics + uiState.enabledSourceNames)
+                    val chipTopics = (if (sourcesMode) uiState.enabledSourceNames else uiState.favoriteTopics + uiState.enabledSourceNames)
                         .distinctBy { it.trim().lowercase() }
                     items(chipTopics, key = { "topic_${it.trim().lowercase()}" }) { topic ->
                         val selected = uiState.selectedTopicFilter.equals(topic, ignoreCase = true)
@@ -376,12 +421,20 @@ fun DiscoverScreen(
                                 )
                             }
                             Text(
-                                text = stringResource(R.string.no_articles_title),
+                                text = when {
+                                    sourcesMode && uiState.enabledSourceNames.isEmpty() ->
+                                        stringResource(R.string.no_added_sources_title)
+                                    else -> stringResource(R.string.no_articles_title)
+                                },
                                 style = MaterialTheme.typography.titleLarge,
                                 color = TextPrimary
                             )
                             Text(
-                                text = stringResource(R.string.no_articles_subtitle),
+                                text = if (sourcesMode) {
+                                    stringResource(R.string.no_added_sources_subtitle)
+                                } else {
+                                    stringResource(R.string.no_articles_subtitle)
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary
                             )
@@ -412,6 +465,7 @@ fun DiscoverScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -806,3 +860,155 @@ private fun OtherSourcesRow(
 }
 
 private const val MAX_SOURCE_BADGES = 4
+
+/**
+ * Social-style top switcher: «اكتشف» | «المواقع المضافة» side by side, with an amber underline
+ * under the active tab. Lives in the home feed header, so the bottom navigation stays as is.
+ */
+@Composable
+private fun FeedModeSwitcher(
+    selected: FeedMode,
+    sourcesCount: Int,
+    onSelect: (FeedMode) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().background(InkBackground)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .testTag("feed_mode_switcher")
+        ) {
+            FeedModeTab(
+                label = stringResource(R.string.nav_discover),
+                selected = selected == FeedMode.DISCOVER,
+                onClick = { onSelect(FeedMode.DISCOVER) },
+                modifier = Modifier.weight(1f).testTag("feed_tab_discover")
+            )
+            FeedModeTab(
+                label = stringResource(R.string.added_sources_tab),
+                badge = sourcesCount.takeIf { it > 0 }?.toString(),
+                selected = selected == FeedMode.SOURCES,
+                onClick = { onSelect(FeedMode.SOURCES) },
+                modifier = Modifier.weight(1f).testTag("feed_tab_sources")
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Hairline)
+        )
+    }
+}
+
+@Composable
+private fun FeedModeTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badge: String? = null
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium
+                ),
+                color = if (selected) TextPrimary else TextMuted
+            )
+            if (badge != null) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selected) OnAmber else TextSecondary,
+                    modifier = Modifier
+                        .background(if (selected) Amber else SlatePill, RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                )
+            }
+        }
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .width(56.dp)
+                    .height(3.dp)
+                    .background(Amber, RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+            )
+        }
+    }
+}
+
+/** «إدارة المواقع»: add / enable-disable / test / remove added sites, right from the tab. */
+@Composable
+private fun ManageSourcesSection(
+    uiState: NabdhUiState,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
+    onAddSource: (name: String, url: String) -> Unit,
+    onToggleSource: (id: Long, enabled: Boolean) -> Unit,
+    onDeleteSource: (CustomSourceEntity) -> Unit,
+    onTestSource: (id: Long) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(
+            onClick = onToggleExpanded,
+            color = SlateSurface,
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, Hairline),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("manage_sources_toggle")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Rounded.Language, contentDescription = null, tint = Amber, modifier = Modifier.size(20.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.manage_sources_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary
+                    )
+                    val enabled = uiState.enabledSourceNames.size
+                    val total = uiState.customSources.size
+                    Text(
+                        text = if (total == 0) "أضف موقعاً أو رابط RSS لتظهر أخباره هنا"
+                        else "$enabled مفعّل من أصل $total • إضافة، تفعيل أو حذف",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = TextSecondary
+                )
+            }
+        }
+        AnimatedVisibility(visible = expanded) {
+            CustomSourcesCard(
+                sources = uiState.customSources,
+                status = uiState.sourceStatus,
+                testingIds = uiState.testingSourceIds,
+                testResults = uiState.sourceTestResults,
+                onAdd = onAddSource,
+                onToggle = onToggleSource,
+                onDelete = onDeleteSource,
+                onTest = onTestSource
+            )
+        }
+    }
+}

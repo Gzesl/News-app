@@ -42,6 +42,9 @@ sealed interface ReaderContentState {
     data class Failed(val message: String) : ReaderContentState
 }
 
+/** Home feed top switcher: «اكتشف» (everything) | «المواقع المضافة» (user-added sources only). */
+enum class FeedMode { DISCOVER, SOURCES }
+
 sealed interface BriefingUiState {
     data object Idle : BriefingUiState
     data object Loading : BriefingUiState
@@ -78,6 +81,7 @@ data class NabdhUiState(
     val summarizingArticleIds: Set<String> = emptySet(),
     /** Same story from other sources, keyed by the id of the card shown in the feed. */
     val otherSourcesByArticleId: Map<String, List<ArticleEntity>> = emptyMap(),
+    val feedMode: FeedMode = FeedMode.DISCOVER,
     val feedError: String? = null,
     val briefingState: BriefingUiState = BriefingUiState.Idle,
     val chatMessages: List<ChatMessageUi> = emptyList(),
@@ -115,6 +119,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _currentTab = MutableStateFlow(MainTab.DISCOVER)
     private val _selectedTopicFilter = MutableStateFlow<String?>(null)
+    private val _feedMode = MutableStateFlow(FeedMode.DISCOVER)
     private val _unreadOnly = MutableStateFlow(false)
     private val _isRefreshing = MutableStateFlow(false)
     private val _summarizingIds = MutableStateFlow<Set<String>>(emptySet())
@@ -154,16 +159,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private val feedUiFlow = combine(
-        repository.filteredArticles,
-        _selectedTopicFilter,
+        combine(repository.filteredArticles, repository.customSources) { articles, sources ->
+            articles to sources.filter { it.isEnabled }.map { it.name.trim().lowercase() }.toSet()
+        },
+        combine(_selectedTopicFilter, _feedMode) { topic, mode -> topic to mode },
         _unreadOnly,
         _isRefreshing,
         _summarizingIds
-    ) { articles, topicFilter, unreadOnly, isRefreshing, summarizingIds ->
+    ) { (articles, enabledSources), (topicFilter, feedMode), unreadOnly, isRefreshing, summarizingIds ->
         val filtered = articles.filter { article ->
+            // «المواقع المضافة»: only articles fetched from the user's added & enabled sources
+            // (their topic is the source name), never the general topic/headline feeds.
+            val modeOk = feedMode == FeedMode.DISCOVER || article.topic.trim().lowercase() in enabledSources
             val topicOk = topicFilter == null || article.topic.equals(topicFilter, ignoreCase = true)
             val unreadOk = !unreadOnly || !article.isRead
-            topicOk && unreadOk
+            modeOk && topicOk && unreadOk
         }
         // One card per story: duplicates from other sources become badges on that card.
         val stories = StoryDeduplicator.group(filtered)
@@ -172,6 +182,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             otherSources = stories.filter { it.otherSources.isNotEmpty() }
                 .associate { it.primary.id to it.otherSources },
             topicFilter = topicFilter,
+            feedMode = feedMode,
             unreadOnly = unreadOnly,
             isRefreshing = isRefreshing,
             summarizingIds = summarizingIds
@@ -235,6 +246,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             isRefreshing = feed.isRefreshing,
             summarizingArticleIds = feed.summarizingIds,
             otherSourcesByArticleId = feed.otherSources,
+            feedMode = feed.feedMode,
             feedError = meta.feedError,
             briefingState = briefing,
             chatMessages = assistant.messages,
@@ -272,6 +284,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectTopicFilter(topic: String?) {
         _selectedTopicFilter.value = topic
+    }
+
+    fun selectFeedMode(mode: FeedMode) {
+        if (_feedMode.value == mode) return
+        _feedMode.value = mode
+        // Chips differ per tab (topics vs. added sites), so start from «الكل».
+        _selectedTopicFilter.value = null
     }
 
     fun toggleUnreadOnly() {
@@ -587,6 +606,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val articles: List<ArticleEntity>,
         val otherSources: Map<String, List<ArticleEntity>>,
         val topicFilter: String?,
+        val feedMode: FeedMode,
         val unreadOnly: Boolean,
         val isRefreshing: Boolean,
         val summarizingIds: Set<String>
