@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,10 +91,12 @@ fun AiAssistantScreen(
     val listState = rememberLazyListState()
     val clipboard = LocalClipboardManager.current
 
-    LaunchedEffect(uiState.chatMessages.size, uiState.isAssistantTyping) {
-        if (uiState.chatMessages.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.chatMessages.size - 1)
-        }
+    // Keep the latest message (or the typing indicator) in view when a message arrives and
+    // when the keyboard opens and shrinks the list.
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(uiState.chatMessages.size, uiState.isAssistantTyping, keyboardOpen) {
+        val lastIndex = listState.layoutInfo.totalItemsCount - 1
+        if (lastIndex >= 0) listState.animateScrollToItem(lastIndex)
     }
 
     val starterPrompts = if (uiState.focusedArticle != null) {
