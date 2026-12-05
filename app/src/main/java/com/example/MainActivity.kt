@@ -18,6 +18,9 @@ import com.example.data.update.UpdateNotifications
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -283,47 +286,52 @@ fun NabdhApp(
                 }
             }
         } else {
+            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
             Scaffold(
                 containerColor = InkBackground,
                 contentWindowInsets = WindowInsets.safeDrawing,
                 bottomBar = {
-                    // Flat broadcast-style bar: crisp hairline on top, amber active tab.
-                    Column(modifier = Modifier.background(SlateSurface)) {
-                        HorizontalDivider(thickness = 1.dp, color = Hairline)
-                        NavigationBar(
-                            containerColor = SlateSurface,
-                            tonalElevation = 0.dp,
-                            modifier = Modifier.navigationBarsPadding()
-                        ) {
-                            NAV_TABS.forEach { item ->
-                                val selected = uiState.currentTab == item.tab
-                                val label = stringResource(item.labelRes)
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { viewModel.selectTab(item.tab) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                            contentDescription = label
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Amber,
-                                        selectedTextColor = Amber,
-                                        indicatorColor = AmberContainer,
-                                        unselectedIconColor = TextMuted,
-                                        unselectedTextColor = TextSecondary
-                                    ),
-                                    modifier = Modifier.testTag(item.testTag)
-                                )
+                    // Chat-style screens: while the keyboard is open, hide the bottom bar so the
+                    // input sits right above the keyboard and the conversation keeps its room.
+                    if (!imeVisible) {
+                        // Flat broadcast-style bar: crisp hairline on top, amber active tab.
+                        Column(modifier = Modifier.background(SlateSurface)) {
+                            HorizontalDivider(thickness = 1.dp, color = Hairline)
+                            NavigationBar(
+                                containerColor = SlateSurface,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier.navigationBarsPadding()
+                            ) {
+                                NAV_TABS.forEach { item ->
+                                    val selected = uiState.currentTab == item.tab
+                                    val label = stringResource(item.labelRes)
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { viewModel.selectTab(item.tab) },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                                contentDescription = label
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = Amber,
+                                            selectedTextColor = Amber,
+                                            indicatorColor = AmberContainer,
+                                            unselectedIconColor = TextMuted,
+                                            unselectedTextColor = TextSecondary
+                                        ),
+                                        modifier = Modifier.testTag(item.testTag)
+                                    )
+                                }
                             }
                         }
                     }
@@ -337,6 +345,9 @@ fun NabdhApp(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
+                        // The padding above already includes the keyboard (or the bottom bar);
+                        // consume it so screens using imePadding() don't add it a second time.
+                        .consumeWindowInsets(innerPadding)
                 )
             }
         }
