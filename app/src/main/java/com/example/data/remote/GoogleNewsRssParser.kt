@@ -182,12 +182,11 @@ object GoogleNewsRssParser {
             extractedSource = if (language == "ar") "أخبار Google" else "Google News"
         }
 
-        val cleanSnippet = stripHtml(rawDescription)
-            .replace(cleanHeadline, "")
-            .replace(extractedSource, "")
-            .trim()
-            .trim('-', '·', '|', ' ')
-            .take(260)
+        val cleanSnippet = SnippetCleaner.clean(
+            stripHtml(rawDescription)
+                .replace(cleanHeadline, "")
+                .replace(extractedSource, "")
+        ).take(260)
 
         val publishedMillis = parsePubDate(rawPubDate) ?: fetchedAtMillis
         val canonicalKey = normalizeIdKey(cleanLink, rawGuid, cleanHeadline, extractedSource)

@@ -147,6 +147,24 @@ class NewsRepository(
         return Result.success(Unit)
     }
 
+    /**
+     * Arabic for what is on screen (both «اكتشف» and «المواقع المضافة»): translates the
+     * non-Arabic headlines of [articles] and writes «ملخص ذكي» summaries for the first
+     * [summarizeLimit] without one. Results are cached in Room; failures are silent.
+     */
+    suspend fun ensureArabicFor(articles: List<ArticleEntity>, summarizeLimit: Int = 6) {
+        if (articles.isEmpty()) return
+        val apiKey = preferences.getGeminiApiKey()
+        if (apiKey.isNullOrBlank()) return
+        translateTitles(apiKey, articles)
+        val unsummarized = articles.filter { !it.hasAiSummary }.take(summarizeLimit)
+        if (unsummarized.isNotEmpty()) {
+            geminiClient.summarizeArticlesBatch(apiKey, unsummarized).getOrNull()?.forEach { res ->
+                articleDao.updateAiSummary(res.id, res.bullet1, res.bullet2)
+            }
+        }
+    }
+
     /** True when [article]'s headline is not Arabic and has no cached translation yet. */
     private fun needsTitleTranslation(article: ArticleEntity): Boolean =
         article.titleAr.isNullOrBlank() && !isArabicText(article.title)
@@ -204,7 +222,7 @@ class NewsRepository(
 
         val fallbackContext = buildString {
             if (!article.titleAr.isNullOrBlank()) appendLine("العنوان بالعربية: ${article.titleAr}")
-            if (article.snippet.isNotBlank()) appendLine("المقتطف: ${article.snippet}")
+            if (article.displaySnippet.isNotBlank()) appendLine("المقتطف: ${article.displaySnippet}")
             article.aiSummaryBullet1?.takeIf { it.isNotBlank() }?.let { appendLine("ملخص: $it") }
             article.aiSummaryBullet2?.takeIf { it.isNotBlank() }?.let { appendLine("ملخص: $it") }
         }
