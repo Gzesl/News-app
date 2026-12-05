@@ -362,7 +362,7 @@ class GeminiRestClient(
                     val name = GeminiModels.normalize(m.optString("name"))
                     val methods = m.optJSONArray("supportedGenerationMethods")
                     val canGenerate = methods != null && (0 until methods.length()).any { methods.optString(it) == "generateContent" }
-                    if (canGenerate && name.startsWith("gemini-") && "flash" in name &&
+                    if (canGenerate && name.startsWith("gemini-") && "flash" in name && !GeminiModels.isRetired(name) &&
                         listOf("image", "tts", "audio", "live", "thinking", "exp", "preview").none { it in name }
                     ) add(name)
                 }

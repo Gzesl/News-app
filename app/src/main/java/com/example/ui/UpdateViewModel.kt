@@ -6,17 +6,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.update.AppUpdater
-import com.example.data.update.GitHubTokenStore
 import com.example.data.update.ReleaseInfo
 import com.example.data.update.UpdateCheckResult
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed interface UpdateStatus {
@@ -27,8 +25,6 @@ sealed interface UpdateStatus {
 
 data class UpdateUiState(
     val currentVersion: String = BuildConfig.VERSION_NAME,
-    val hasToken: Boolean = false,
-    val maskedToken: String? = null,
     val isChecking: Boolean = false,
     val availableRelease: ReleaseInfo? = null,
     val showUpdateDialog: Boolean = false,
@@ -47,8 +43,7 @@ sealed interface UpdateLaunchRequest {
 
 class UpdateViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val tokenStore = GitHubTokenStore(application)
-    private val updater = AppUpdater(application, tokenStore, BuildConfig.VERSION_NAME)
+    private val updater = AppUpdater(application, BuildConfig.VERSION_NAME)
 
     private val _state = MutableStateFlow(UpdateUiState())
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
@@ -60,13 +55,14 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
     private var downloadJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            refreshTokenState()
-            // Silent check on startup: only surfaces a banner, never an error.
-            checkForUpdates(silent = true)
-        }
+        // Silent check on startup: only surfaces a banner, never an error.
+        checkForUpdates(silent = true)
     }
 
+    /**
+     * [silent]: startup check, shows only a banner. Otherwise ("البحث عن تحديث" or a tap on the
+     * update notification) a found update opens the dialog and starts downloading right away.
+     */
     fun checkForUpdates(silent: Boolean = false) {
         if (_state.value.isChecking || _state.value.downloadProgress != null) return
         viewModelScope.launch {
@@ -83,6 +79,8 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                                 availableRelease = check.release,
                                 showBanner = silent,
                                 showUpdateDialog = !silent,
+                                readyToInstall = current.readyToInstall &&
+                                    current.availableRelease?.versionName == check.release.versionName,
                                 status = UpdateStatus.Info("يتوفر إصدار جديد: ${check.release.versionName}")
                             )
                             is UpdateCheckResult.UpToDate -> current.copy(
@@ -103,6 +101,18 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 )
             }
+            val updateFound = result.getOrNull() is UpdateCheckResult.UpdateAvailable
+            if (!silent && updateFound) startUpdate()
+        }
+    }
+
+    /** Opened from the "update available" notification. */
+    fun onOpenedFromNotification() {
+        viewModelScope.launch {
+            // Let a running (silent startup) check finish first, then check interactively.
+            _state.first { !it.isChecking }
+            _state.update { it.copy(showBanner = false) }
+            checkForUpdates(silent = false)
         }
     }
 
@@ -178,32 +188,11 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
         _launchRequest.value = null
     }
 
-    fun saveToken(raw: String) {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { tokenStore.saveToken(raw) }
-            refreshTokenState()
-            _state.update { it.copy(status = UpdateStatus.Info("تم حفظ رمز GitHub مشفراً.")) }
-        }
-    }
-
-    fun clearToken() {
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { tokenStore.clearToken() }
-            refreshTokenState()
-            _state.update { it.copy(status = UpdateStatus.Info("تم حذف رمز GitHub من الجهاز.")) }
-        }
-    }
-
     private fun requestInstall(apk: File) {
         _launchRequest.value = if (updater.canInstallPackages()) {
             UpdateLaunchRequest.Install(updater.installIntent(apk))
         } else {
             UpdateLaunchRequest.GrantInstallPermission(updater.unknownSourcesSettingsIntent())
         }
-    }
-
-    private suspend fun refreshTokenState() {
-        val masked = withContext(Dispatchers.IO) { tokenStore.maskedToken() }
-        _state.update { it.copy(hasToken = masked != null, maskedToken = masked) }
     }
 }

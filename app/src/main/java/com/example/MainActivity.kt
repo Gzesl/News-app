@@ -1,8 +1,20 @@
 package com.example
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import com.example.data.update.UpdateCheckWorker
+import com.example.data.update.UpdateNotifications
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -73,17 +85,53 @@ import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextSecondary
 
 class MainActivity : ComponentActivity() {
+
+    // Same instances the composables get from viewModel() (activity-scoped).
+    private val mainViewModel: MainViewModel by viewModels()
+    private val updateViewModel: UpdateViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UpdateNotifications.ensureChannel(this)
+        UpdateCheckWorker.schedule(this)
+        if (savedInstanceState == null) handleUpdateIntent(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.BLACK),
             navigationBarStyle = SystemBarStyle.dark(Color.BLACK)
         )
         setContent {
             NabdhTheme {
-                NabdhApp()
+                NabdhApp(viewModel = mainViewModel, updateViewModel = updateViewModel)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleUpdateIntent(intent)
+    }
+
+    /** A tap on the "update available" notification opens the update flow in Settings. */
+    private fun handleUpdateIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateNotifications.EXTRA_OPEN_UPDATE, false) != true) return
+        intent.removeExtra(UpdateNotifications.EXTRA_OPEN_UPDATE)
+        mainViewModel.selectTab(MainTab.INTERESTS)
+        updateViewModel.onOpenedFromNotification()
+    }
+}
+
+/** Asks once per launch for POST_NOTIFICATIONS on Android 13+ (needed for update alerts). */
+@Composable
+private fun RequestNotificationPermission() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }
 
@@ -134,6 +182,8 @@ fun NabdhApp(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val updateLaunchRequest by updateViewModel.launchRequest.collectAsStateWithLifecycle()
+
+    RequestNotificationPermission()
 
     UpdateLaunchEffect(
         launchRequest = updateLaunchRequest,
@@ -367,8 +417,6 @@ private fun TabContent(
             onClearCache = viewModel::clearCache,
             updateState = updateState,
             onCheckForUpdates = { updateViewModel.checkForUpdates() },
-            onSaveGitHubToken = updateViewModel::saveToken,
-            onClearGitHubToken = updateViewModel::clearToken,
             onOpenUpdateDialog = updateViewModel::openUpdateDialog,
             onAddCustomSource = viewModel::addCustomSource,
             onToggleCustomSource = viewModel::setCustomSourceEnabled,

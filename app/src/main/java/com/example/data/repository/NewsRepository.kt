@@ -303,6 +303,7 @@ class NewsRepository(
 
     val geminiModelSettings: Flow<GeminiModelSettings> = preferences.geminiModelSettings
     suspend fun setGeminiModel(model: String) = preferences.setGeminiModel(model)
+    suspend fun migrateGeminiModelPreference() = preferences.migrateGeminiModelPreference()
     suspend fun setGeminiAutoFallback(enabled: Boolean) = preferences.setGeminiAutoFallback(enabled)
 
     /** Model that answered the last successful AI request (null until one succeeds). */

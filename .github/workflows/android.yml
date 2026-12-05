@@ -70,7 +70,8 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub Release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # Pushes to main, and any manual "Run workflow" (workflow_dispatch).
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         uses: softprops/action-gh-release@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -79,7 +80,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           body: |
             Automatic build ${{ env.APP_VERSION_NAME }} (versionCode ${{ env.APP_VERSION_CODE }}) from ${{ github.sha }}.
-            Install from inside the app: اهتماماتي ← التحقق من وجود تحديثات.
+            Install from inside the app: اهتماماتي ← البحث عن تحديث.
           make_latest: true
           files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
