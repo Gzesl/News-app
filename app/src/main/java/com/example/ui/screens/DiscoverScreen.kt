@@ -3,6 +3,8 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -399,7 +401,9 @@ fun DiscoverScreen(
                         article = article,
                         hasApiKey = uiState.hasApiKey,
                         isSummarizing = uiState.summarizingArticleIds.contains(article.id),
+                        otherSources = uiState.otherSourcesByArticleId[article.id].orEmpty(),
                         onReadClick = { onReadArticle(article) },
+                        onReadOtherSource = { onReadArticle(it) },
                         onSummarizeClick = { onSummarizeArticle(article) },
                         onAskAiClick = { onAskAi(article) },
                         onGoToSettings = onGoToSettings
@@ -415,7 +419,9 @@ private fun ArticleDiscoverCard(
     article: ArticleEntity,
     hasApiKey: Boolean,
     isSummarizing: Boolean,
+    otherSources: List<ArticleEntity>,
     onReadClick: () -> Unit,
+    onReadOtherSource: (ArticleEntity) -> Unit,
     onSummarizeClick: () -> Unit,
     onAskAiClick: () -> Unit,
     onGoToSettings: () -> Unit
@@ -544,6 +550,15 @@ private fun ArticleDiscoverCard(
                         modifier = Modifier.testTag("original_title_${article.id}")
                     )
                 }
+            }
+
+            // The same story from other sources, merged into this card.
+            if (otherSources.isNotEmpty()) {
+                OtherSourcesRow(
+                    articleId = article.id,
+                    otherSources = otherSources,
+                    onSourceClick = onReadOtherSource
+                )
             }
 
             // 2-Bullet Arabic AI Summary Box
@@ -739,3 +754,54 @@ private fun SummaryBulletRow(text: String) {
         )
     }
 }
+
+/** «تغطية أيضاً من»: badges for the other sources of a deduplicated story; tap to read one. */
+@Composable
+private fun OtherSourcesRow(
+    articleId: String,
+    otherSources: List<ArticleEntity>,
+    onSourceClick: (ArticleEntity) -> Unit
+) {
+    val shown = otherSources.take(MAX_SOURCE_BADGES)
+    val hidden = otherSources.size - shown.size
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .testTag("other_sources_$articleId")
+    ) {
+        Text(
+            text = "تغطية أيضاً من:",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextMuted
+        )
+        shown.forEach { other ->
+            Surface(
+                onClick = { onSourceClick(other) },
+                color = OneUiCardElevated,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, OneUiBorderSubtle)
+            ) {
+                Text(
+                    text = other.source,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            }
+        }
+        if (hidden > 0) {
+            Text(
+                text = "+$hidden",
+                style = MaterialTheme.typography.labelSmall,
+                color = TextMuted
+            )
+        }
+    }
+}
+
+private const val MAX_SOURCE_BADGES = 4

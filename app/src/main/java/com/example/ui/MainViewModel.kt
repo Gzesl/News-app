@@ -14,12 +14,15 @@ import com.example.data.remote.ChatHistoryTurn
 import com.example.data.remote.GeminiModelSettings
 import com.example.data.repository.CachedBriefing
 import com.example.data.repository.NewsRepository
+import com.example.data.repository.StoryDeduplicator
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Job
@@ -73,6 +76,8 @@ data class NabdhUiState(
     val unreadOnly: Boolean = false,
     val isRefreshing: Boolean = false,
     val summarizingArticleIds: Set<String> = emptySet(),
+    /** Same story from other sources, keyed by the id of the card shown in the feed. */
+    val otherSourcesByArticleId: Map<String, List<ArticleEntity>> = emptyMap(),
     val feedError: String? = null,
     val briefingState: BriefingUiState = BriefingUiState.Idle,
     val chatMessages: List<ChatMessageUi> = emptyList(),
@@ -160,8 +165,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val unreadOk = !unreadOnly || !article.isRead
             topicOk && unreadOk
         }
-        FeedSlice(filtered, topicFilter, unreadOnly, isRefreshing, summarizingIds)
-    }
+        // One card per story: duplicates from other sources become badges on that card.
+        val stories = StoryDeduplicator.group(filtered)
+        FeedSlice(
+            articles = stories.map { it.primary },
+            otherSources = stories.filter { it.otherSources.isNotEmpty() }
+                .associate { it.primary.id to it.otherSources },
+            topicFilter = topicFilter,
+            unreadOnly = unreadOnly,
+            isRefreshing = isRefreshing,
+            summarizingIds = summarizingIds
+        )
+    }.flowOn(Dispatchers.Default)
 
     private val prefsFlow = combine(
         combine(repository.favoriteTopics, sourcesUiFlow) { topics, sources -> topics to sources },
@@ -219,6 +234,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             unreadOnly = feed.unreadOnly,
             isRefreshing = feed.isRefreshing,
             summarizingArticleIds = feed.summarizingIds,
+            otherSourcesByArticleId = feed.otherSources,
             feedError = meta.feedError,
             briefingState = briefing,
             chatMessages = assistant.messages,
@@ -294,8 +310,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openArticleReader(article: ArticleEntity) {
         _readerArticle.value = article
         loadReaderContent(article.id, forceRefresh = false)
+        // Reading a story marks its merged copies from other sources as read too.
+        val sameStory = uiState.value.otherSourcesByArticleId[article.id].orEmpty()
         viewModelScope.launch {
             repository.markAsRead(article.id)
+            sameStory.forEach { repository.markAsRead(it.id) }
         }
     }
 
@@ -566,6 +585,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class FeedSlice(
         val articles: List<ArticleEntity>,
+        val otherSources: Map<String, List<ArticleEntity>>,
         val topicFilter: String?,
         val unreadOnly: Boolean,
         val isRefreshing: Boolean,
