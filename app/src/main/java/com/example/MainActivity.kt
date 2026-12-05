@@ -76,11 +76,15 @@ import com.example.ui.screens.AiAssistantScreen
 import com.example.ui.screens.DailyBriefingScreen
 import com.example.ui.screens.DiscoverScreen
 import com.example.ui.screens.InterestsSettingsScreen
-import com.example.ui.theme.AmoledBlack
-import com.example.ui.theme.NabdhTheme
-import com.example.ui.theme.OneUiBlueBright
-import com.example.ui.theme.OneUiBlueContainer
-import com.example.ui.theme.OneUiCardDark
+import com.example.ui.theme.InkBackground
+import com.example.ui.theme.Amber
+import com.example.ui.theme.Hairline
+import com.example.ui.components.Masthead
+import androidx.compose.material3.HorizontalDivider
+import com.example.ui.theme.HadeethTheme
+import com.example.ui.theme.AmberBright
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.SlateSurface
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextSecondary
 
@@ -100,7 +104,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.BLACK)
         )
         setContent {
-            NabdhTheme {
+            HadeethTheme {
                 NabdhApp(viewModel = mainViewModel, updateViewModel = updateViewModel)
             }
         }
@@ -220,14 +224,14 @@ fun NabdhApp(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(AmoledBlack)
+            .background(InkBackground)
     ) {
         val useRail = maxWidth >= 680.dp
 
         if (useRail) {
             Row(modifier = Modifier.fillMaxSize()) {
                 NavigationRail(
-                    containerColor = OneUiCardDark,
+                    containerColor = SlateSurface,
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     NAV_TABS.forEach { item ->
@@ -250,9 +254,9 @@ fun NabdhApp(
                                 )
                             },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = OneUiBlueBright,
-                                selectedTextColor = OneUiBlueBright,
-                                indicatorColor = OneUiBlueContainer,
+                                selectedIconColor = Amber,
+                                selectedTextColor = Amber,
+                                indicatorColor = AmberContainer,
                                 unselectedIconColor = TextMuted,
                                 unselectedTextColor = TextSecondary
                             ),
@@ -280,16 +284,15 @@ fun NabdhApp(
             }
         } else {
             Scaffold(
-                containerColor = AmoledBlack,
+                containerColor = InkBackground,
                 contentWindowInsets = WindowInsets.safeDrawing,
                 bottomBar = {
-                    Surface(
-                        color = OneUiCardDark,
-                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                        tonalElevation = 0.dp
-                    ) {
+                    // Flat broadcast-style bar: crisp hairline on top, amber active tab.
+                    Column(modifier = Modifier.background(SlateSurface)) {
+                        HorizontalDivider(thickness = 1.dp, color = Hairline)
                         NavigationBar(
-                            containerColor = OneUiCardDark,
+                            containerColor = SlateSurface,
+                            tonalElevation = 0.dp,
                             modifier = Modifier.navigationBarsPadding()
                         ) {
                             NAV_TABS.forEach { item ->
@@ -313,9 +316,9 @@ fun NabdhApp(
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = OneUiBlueBright,
-                                        selectedTextColor = OneUiBlueBright,
-                                        indicatorColor = OneUiBlueContainer,
+                                        selectedIconColor = Amber,
+                                        selectedTextColor = Amber,
+                                        indicatorColor = AmberContainer,
                                         unselectedIconColor = TextMuted,
                                         unselectedTextColor = TextSecondary
                                     ),
@@ -349,6 +352,7 @@ private fun NabdhScreenContent(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
+        Masthead()
         val release = updateState.availableRelease
         if (updateState.showBanner && release != null) {
             UpdateBanner(

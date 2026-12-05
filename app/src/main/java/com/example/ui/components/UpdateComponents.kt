@@ -41,13 +41,14 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.UpdateLaunchRequest
 import com.example.ui.UpdateStatus
 import com.example.ui.UpdateUiState
+import com.example.ui.theme.OnAmber
 import com.example.ui.theme.AiEmerald
-import com.example.ui.theme.OneUiBlue
-import com.example.ui.theme.OneUiBlueBright
-import com.example.ui.theme.OneUiBlueContainer
-import com.example.ui.theme.OneUiBorderSubtle
-import com.example.ui.theme.OneUiCardDark
-import com.example.ui.theme.OneUiCardElevated
+import com.example.ui.theme.Amber
+import com.example.ui.theme.AmberBright
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.SlateSurface
+import com.example.ui.theme.SlateElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -87,9 +88,9 @@ fun UpdateBanner(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = OneUiBlueContainer,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, OneUiBlue.copy(alpha = 0.4f)),
+        color = AmberContainer,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Amber.copy(alpha = 0.4f)),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -104,7 +105,7 @@ fun UpdateBanner(
             Icon(
                 imageVector = Icons.Rounded.SystemUpdate,
                 contentDescription = null,
-                tint = OneUiBlueBright,
+                tint = AmberBright,
                 modifier = Modifier.size(20.dp)
             )
             Text(
@@ -136,12 +137,12 @@ fun UpdateDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = OneUiCardDark,
+        containerColor = SlateSurface,
         icon = {
             Icon(
                 imageVector = Icons.Rounded.SystemUpdate,
                 contentDescription = null,
-                tint = OneUiBlueBright
+                tint = AmberBright
             )
         },
         title = {
@@ -171,8 +172,8 @@ fun UpdateDialog(
                     val progress = state.downloadProgress
                     LinearProgressIndicator(
                         progress = { progress / 100f },
-                        color = OneUiBlue,
-                        trackColor = OneUiCardElevated,
+                        color = Amber,
+                        trackColor = SlateElevated,
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("update_download_progress")
@@ -180,7 +181,7 @@ fun UpdateDialog(
                     Text(
                         text = "جارٍ التنزيل... $progress%",
                         style = MaterialTheme.typography.labelMedium,
-                        color = OneUiBlueBright
+                        color = AmberBright
                     )
                 }
                 UpdateStatusText(state.status)
@@ -190,8 +191,8 @@ fun UpdateDialog(
             Button(
                 onClick = onUpdateNow,
                 enabled = !downloading,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = OneUiBlue),
+                shape = RoundedCornerShape(6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber),
                 modifier = Modifier.testTag("update_now_button")
             ) {
                 Text(if (state.readyToInstall) "تثبيت الآن" else "تحديث الآن")
@@ -215,9 +216,9 @@ fun UpdateSettingsCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = OneUiCardDark,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, OneUiBorderSubtle),
+        color = SlateSurface,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Hairline),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -231,7 +232,7 @@ fun UpdateSettingsCard(
                 Icon(
                     imageVector = Icons.Rounded.SystemUpdate,
                     contentDescription = null,
-                    tint = OneUiBlueBright
+                    tint = AmberBright
                 )
                 Text(
                     text = "تحديثات التطبيق",
@@ -250,8 +251,8 @@ fun UpdateSettingsCard(
             Button(
                 onClick = onCheck,
                 enabled = !state.isChecking && state.downloadProgress == null,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = OneUiBlue),
+                shape = RoundedCornerShape(6.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -261,7 +262,7 @@ fun UpdateSettingsCard(
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
                         strokeWidth = 2.dp,
-                        color = Color.White
+                        color = OnAmber
                     )
                 } else {
                     Text("البحث عن تحديث")
@@ -271,14 +272,14 @@ fun UpdateSettingsCard(
             state.downloadProgress?.let { progress ->
                 LinearProgressIndicator(
                     progress = { progress / 100f },
-                    color = OneUiBlue,
-                    trackColor = OneUiCardElevated,
+                    color = Amber,
+                    trackColor = SlateElevated,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
                     text = "جارٍ التنزيل... $progress%",
                     style = MaterialTheme.typography.labelMedium,
-                    color = OneUiBlueBright
+                    color = AmberBright
                 )
             }
 
@@ -286,7 +287,7 @@ fun UpdateSettingsCard(
                 TextButton(onClick = onOpenDialog) {
                     Text(
                         text = "تحديث إلى ${state.availableRelease.versionName}",
-                        color = OneUiBlueBright
+                        color = AmberBright
                     )
                 }
             }

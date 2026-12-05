@@ -75,14 +75,15 @@ import com.example.data.local.CustomSourceEntity
 import com.example.data.remote.GeminiModels
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import com.example.ui.theme.OnAmber
 import com.example.ui.theme.AiEmerald
 import com.example.ui.theme.AiEmeraldContainer
-import com.example.ui.theme.OneUiBlue
-import com.example.ui.theme.OneUiBlueBright
-import com.example.ui.theme.OneUiBlueContainer
-import com.example.ui.theme.OneUiBorderSubtle
-import com.example.ui.theme.OneUiCardDark
-import com.example.ui.theme.OneUiCardElevated
+import com.example.ui.theme.Amber
+import com.example.ui.theme.AmberBright
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.SlateSurface
+import com.example.ui.theme.SlateElevated
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -154,9 +155,9 @@ fun InterestsSettingsScreen(
         // 1. Encrypted Gemini API Key Card
         item(key = "gemini_key_card") {
             Surface(
-                color = OneUiCardDark,
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, OneUiBorderSubtle),
+                color = SlateSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -175,7 +176,7 @@ fun InterestsSettingsScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Key,
                                 contentDescription = null,
-                                tint = OneUiBlueBright
+                                tint = AmberBright
                             )
                             Text(
                                 text = stringResource(R.string.gemini_key_section_title),
@@ -184,8 +185,8 @@ fun InterestsSettingsScreen(
                             )
                         }
                         Surface(
-                            color = if (uiState.hasApiKey) AiEmeraldContainer else OneUiCardElevated,
-                            shape = RoundedCornerShape(50)
+                            color = if (uiState.hasApiKey) AiEmeraldContainer else SlateElevated,
+                            shape = RoundedCornerShape(6.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -215,8 +216,8 @@ fun InterestsSettingsScreen(
 
                     if (uiState.maskedApiKey != null) {
                         Surface(
-                            color = OneUiCardElevated,
-                            shape = RoundedCornerShape(14.dp),
+                            color = SlateElevated,
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -264,12 +265,12 @@ fun InterestsSettingsScreen(
                                 )
                             }
                         },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = OneUiCardElevated,
-                            unfocusedContainerColor = OneUiCardElevated,
-                            focusedBorderColor = OneUiBlue,
-                            unfocusedBorderColor = OneUiBorderSubtle,
+                            focusedContainerColor = SlateElevated,
+                            unfocusedContainerColor = SlateElevated,
+                            focusedBorderColor = Amber,
+                            unfocusedBorderColor = Hairline,
                             focusedTextColor = TextPrimary,
                             unfocusedTextColor = TextPrimary
                         ),
@@ -288,8 +289,8 @@ fun InterestsSettingsScreen(
                                 apiKeyInput = ""
                             },
                             enabled = apiKeyInput.isNotBlank() && uiState.keyStatus !is KeyStatusUi.Working,
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(containerColor = OneUiBlue),
+                            shape = RoundedCornerShape(6.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -299,7 +300,7 @@ fun InterestsSettingsScreen(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(18.dp),
                                     strokeWidth = 2.dp,
-                                    color = Color.White
+                                    color = OnAmber
                                 )
                             } else {
                                 Text(stringResource(R.string.verify_key))
@@ -312,10 +313,10 @@ fun InterestsSettingsScreen(
                                 apiKeyInput = ""
                             },
                             enabled = apiKeyInput.isNotBlank() && uiState.keyStatus !is KeyStatusUi.Working,
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(6.dp),
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = OneUiBlueContainer,
-                                contentColor = OneUiBlueBright
+                                containerColor = AmberContainer,
+                                contentColor = AmberBright
                             ),
                             modifier = Modifier
                                 .height(48.dp)
@@ -360,18 +361,18 @@ fun InterestsSettingsScreen(
                                 onClick = { onSelectGeminiModel(model) },
                                 label = { Text(GeminiModels.label(model)) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = OneUiCardElevated,
+                                    containerColor = SlateElevated,
                                     labelColor = TextSecondary,
-                                    selectedContainerColor = OneUiBlueContainer,
-                                    selectedLabelColor = OneUiBlueBright
+                                    selectedContainerColor = AmberContainer,
+                                    selectedLabelColor = AmberBright
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
-                                    borderColor = OneUiBorderSubtle,
-                                    selectedBorderColor = OneUiBlue
+                                    borderColor = Hairline,
+                                    selectedBorderColor = Amber
                                 ),
-                                shape = RoundedCornerShape(50),
+                                shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.testTag("gemini_model_chip_$model")
                             )
                         }
@@ -398,8 +399,8 @@ fun InterestsSettingsScreen(
                             onCheckedChange = onToggleGeminiFallback,
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = OneUiBlue,
-                                uncheckedTrackColor = OneUiCardElevated
+                                checkedTrackColor = Amber,
+                                uncheckedTrackColor = SlateElevated
                             ),
                             modifier = Modifier.testTag("gemini_fallback_switch")
                         )
@@ -410,8 +411,8 @@ fun InterestsSettingsScreen(
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey"))
                             context.startActivity(intent)
                         },
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, OneUiBorderSubtle),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Hairline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(
@@ -429,9 +430,9 @@ fun InterestsSettingsScreen(
         // 2. Favorite Topics Card
         item(key = "topics_card") {
             Surface(
-                color = OneUiCardDark,
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, OneUiBorderSubtle),
+                color = SlateSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -445,7 +446,7 @@ fun InterestsSettingsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Tag,
                             contentDescription = null,
-                            tint = OneUiBlueBright
+                            tint = AmberBright
                         )
                         Text(
                             text = stringResource(R.string.favorite_topics_title),
@@ -470,12 +471,12 @@ fun InterestsSettingsScreen(
                                 )
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = OneUiCardElevated,
-                                unfocusedContainerColor = OneUiCardElevated,
-                                focusedBorderColor = OneUiBlue,
-                                unfocusedBorderColor = OneUiBorderSubtle,
+                                focusedContainerColor = SlateElevated,
+                                unfocusedContainerColor = SlateElevated,
+                                focusedBorderColor = Amber,
+                                unfocusedBorderColor = Hairline,
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary
                             ),
@@ -491,8 +492,8 @@ fun InterestsSettingsScreen(
                                 }
                             },
                             enabled = topicInput.isNotBlank(),
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(containerColor = OneUiBlue),
+                            shape = RoundedCornerShape(6.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber),
                             modifier = Modifier
                                 .height(52.dp)
                                 .testTag("add_topic_button")
@@ -518,11 +519,11 @@ fun InterestsSettingsScreen(
                                     )
                                 },
                                 colors = InputChipDefaults.inputChipColors(
-                                    selectedContainerColor = OneUiBlueContainer,
-                                    selectedLabelColor = OneUiBlueBright,
-                                    selectedTrailingIconColor = OneUiBlueBright
+                                    selectedContainerColor = AmberContainer,
+                                    selectedLabelColor = AmberBright,
+                                    selectedTrailingIconColor = AmberBright
                                 ),
-                                shape = RoundedCornerShape(50)
+                                shape = RoundedCornerShape(6.dp)
                             )
                         }
                     }
@@ -542,11 +543,11 @@ fun InterestsSettingsScreen(
                                     onClick = { onAddTopic(suggestion) },
                                     label = { Text("+ $suggestion", style = MaterialTheme.typography.labelMedium) },
                                     colors = SuggestionChipDefaults.suggestionChipColors(
-                                        containerColor = OneUiCardElevated,
+                                        containerColor = SlateElevated,
                                         labelColor = TextSecondary
                                     ),
-                                    border = BorderStroke(1.dp, OneUiBorderSubtle),
-                                    shape = RoundedCornerShape(50)
+                                    border = BorderStroke(1.dp, Hairline),
+                                    shape = RoundedCornerShape(6.dp)
                                 )
                             }
                         }
@@ -558,9 +559,9 @@ fun InterestsSettingsScreen(
         // 3. Muted Keywords Card
         item(key = "muted_card") {
             Surface(
-                color = OneUiCardDark,
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, OneUiBorderSubtle),
+                color = SlateSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -599,12 +600,12 @@ fun InterestsSettingsScreen(
                                 )
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(10.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = OneUiCardElevated,
-                                unfocusedContainerColor = OneUiCardElevated,
-                                focusedBorderColor = OneUiBlue,
-                                unfocusedBorderColor = OneUiBorderSubtle,
+                                focusedContainerColor = SlateElevated,
+                                unfocusedContainerColor = SlateElevated,
+                                focusedBorderColor = Amber,
+                                unfocusedBorderColor = Hairline,
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary
                             ),
@@ -620,7 +621,7 @@ fun InterestsSettingsScreen(
                                 }
                             },
                             enabled = mutedInput.isNotBlank(),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(6.dp),
                             modifier = Modifier
                                 .height(52.dp)
                                 .testTag("add_muted_button")
@@ -657,7 +658,7 @@ fun InterestsSettingsScreen(
                                         selectedLabelColor = MaterialTheme.colorScheme.onErrorContainer,
                                         selectedTrailingIconColor = MaterialTheme.colorScheme.onErrorContainer
                                     ),
-                                    shape = RoundedCornerShape(50)
+                                    shape = RoundedCornerShape(6.dp)
                                 )
                             }
                         }
@@ -669,9 +670,9 @@ fun InterestsSettingsScreen(
         // 4. Language & RSS Sources Card
         item(key = "language_card") {
             Surface(
-                color = OneUiCardDark,
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, OneUiBorderSubtle),
+                color = SlateSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -685,7 +686,7 @@ fun InterestsSettingsScreen(
                         Icon(
                             imageVector = Icons.Rounded.Language,
                             contentDescription = null,
-                            tint = OneUiBlueBright
+                            tint = AmberBright
                         )
                         Text(
                             text = stringResource(R.string.language_sources_title),
@@ -705,18 +706,18 @@ fun InterestsSettingsScreen(
                                 onClick = { onSelectLanguage(lang) },
                                 label = { Text(lang.labelAr) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = OneUiCardElevated,
+                                    containerColor = SlateElevated,
                                     labelColor = TextSecondary,
-                                    selectedContainerColor = OneUiBlueContainer,
-                                    selectedLabelColor = OneUiBlueBright
+                                    selectedContainerColor = AmberContainer,
+                                    selectedLabelColor = AmberBright
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
-                                    borderColor = OneUiBorderSubtle,
-                                    selectedBorderColor = OneUiBlue
+                                    borderColor = Hairline,
+                                    selectedBorderColor = Amber
                                 ),
-                                shape = RoundedCornerShape(50),
+                                shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.testTag("lang_chip_${lang.name}")
                             )
                         }
@@ -757,9 +758,9 @@ fun InterestsSettingsScreen(
         // 5. Room Cache Card
         item(key = "cache_card") {
             Surface(
-                color = OneUiCardDark,
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, OneUiBorderSubtle),
+                color = SlateSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -783,8 +784,8 @@ fun InterestsSettingsScreen(
                     }
                     OutlinedButton(
                         onClick = onClearCache,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, OneUiBorderSubtle),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Hairline),
                         modifier = Modifier.testTag("clear_cache_button")
                     ) {
                         Icon(

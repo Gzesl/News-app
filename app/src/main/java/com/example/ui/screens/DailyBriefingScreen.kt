@@ -47,16 +47,17 @@ import com.example.data.remote.BriefingTopicSection
 import com.example.data.repository.CachedBriefing
 import com.example.ui.BriefingUiState
 import com.example.ui.NabdhUiState
+import com.example.ui.theme.OnAmber
 import com.example.ui.theme.AiSparkleContainer
 import com.example.ui.theme.AiSparkleViolet
-import com.example.ui.theme.AmoledBlack
-import com.example.ui.theme.OneUiBlue
-import com.example.ui.theme.OneUiBlueBright
-import com.example.ui.theme.OneUiBlueContainer
-import com.example.ui.theme.OneUiBorderSubtle
-import com.example.ui.theme.OneUiCardDark
-import com.example.ui.theme.OneUiCardElevated
-import com.example.ui.theme.OneUiPillSurface
+import com.example.ui.theme.InkBackground
+import com.example.ui.theme.Amber
+import com.example.ui.theme.AmberBright
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.SlateSurface
+import com.example.ui.theme.SlateElevated
+import com.example.ui.theme.SlatePill
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.util.ArabicTimeFormatter
@@ -79,9 +80,9 @@ fun DailyBriefingScreen(
     ) {
         item(key = "briefing_hero") {
             Surface(
-                color = OneUiCardDark,
-                shape = RoundedCornerShape(28.dp),
-                border = BorderStroke(1.dp, OneUiBorderSubtle),
+                color = SlateSurface,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -100,9 +101,9 @@ fun DailyBriefingScreen(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        AmoledBlack.copy(alpha = 0.25f),
-                                        AmoledBlack.copy(alpha = 0.75f),
-                                        OneUiCardDark
+                                        InkBackground.copy(alpha = 0.25f),
+                                        InkBackground.copy(alpha = 0.75f),
+                                        SlateSurface
                                     )
                                 )
                             )
@@ -116,7 +117,7 @@ fun DailyBriefingScreen(
                         Spacer(modifier = Modifier.height(36.dp))
                         Surface(
                             color = AiSparkleContainer.copy(alpha = 0.9f),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(1.dp, AiSparkleViolet.copy(alpha = 0.4f))
                         ) {
                             Row(
@@ -153,10 +154,10 @@ fun DailyBriefingScreen(
                         Button(
                             onClick = if (uiState.hasApiKey) onGenerateBriefing else onGoToSettings,
                             enabled = briefingState !is BriefingUiState.Loading,
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(6.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = OneUiBlue,
-                                contentColor = Color.White
+                                containerColor = Amber,
+                                contentColor = OnAmber
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -167,7 +168,7 @@ fun DailyBriefingScreen(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
                                     strokeWidth = 2.dp,
-                                    color = Color.White
+                                    color = OnAmber
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text("جاري تحليل وصياغة ملخص اليوم...")
@@ -205,9 +206,9 @@ fun DailyBriefingScreen(
             is BriefingUiState.Idle -> {
                 item(key = "briefing_idle") {
                     Surface(
-                        color = OneUiCardDark,
-                        shape = RoundedCornerShape(24.dp),
-                        border = BorderStroke(1.dp, OneUiBorderSubtle),
+                        color = SlateSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Hairline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -232,9 +233,9 @@ fun DailyBriefingScreen(
             is BriefingUiState.Loading -> {
                 item(key = "briefing_loading") {
                     Surface(
-                        color = OneUiCardDark,
-                        shape = RoundedCornerShape(24.dp),
-                        border = BorderStroke(1.dp, OneUiBlue.copy(alpha = 0.3f)),
+                        color = SlateSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Amber.copy(alpha = 0.3f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -244,7 +245,7 @@ fun DailyBriefingScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            CircularProgressIndicator(color = OneUiBlue)
+                            CircularProgressIndicator(color = Amber)
                             Text(
                                 text = "يجمع Gemini أهم أخبار آخر ٢٤ ساعة ويرتبها حسب الموضوع...",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -259,7 +260,7 @@ fun DailyBriefingScreen(
                 item(key = "briefing_error") {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -302,9 +303,9 @@ fun DailyBriefingScreen(
 @Composable
 private fun ExecutiveDigestCard(briefing: CachedBriefing) {
     Surface(
-        color = OneUiCardDark,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, OneUiBlue.copy(alpha = 0.35f)),
+        color = SlateSurface,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Amber.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -325,7 +326,7 @@ private fun ExecutiveDigestCard(briefing: CachedBriefing) {
                     Icon(
                         imageVector = Icons.Rounded.Schedule,
                         contentDescription = null,
-                        tint = OneUiBlueBright,
+                        tint = AmberBright,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
@@ -335,13 +336,13 @@ private fun ExecutiveDigestCard(briefing: CachedBriefing) {
                     )
                 }
                 Surface(
-                    color = OneUiBlueContainer,
-                    shape = RoundedCornerShape(50)
+                    color = AmberContainer,
+                    shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
                         text = "تحليل ${briefing.articleCount} خبراً",
                         style = MaterialTheme.typography.labelSmall,
-                        color = OneUiBlueBright,
+                        color = AmberBright,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
@@ -364,9 +365,9 @@ private fun ExecutiveDigestCard(briefing: CachedBriefing) {
 @Composable
 private fun TopicBriefingCard(section: BriefingTopicSection) {
     Surface(
-        color = OneUiCardDark,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, OneUiBorderSubtle),
+        color = SlateSurface,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, Hairline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -376,13 +377,13 @@ private fun TopicBriefingCard(section: BriefingTopicSection) {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Surface(
-                color = OneUiPillSurface,
-                shape = RoundedCornerShape(50)
+                color = SlatePill,
+                shape = RoundedCornerShape(6.dp)
             ) {
                 Text(
                     text = section.topic,
                     style = MaterialTheme.typography.titleSmall,
-                    color = OneUiBlueBright,
+                    color = AmberBright,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                 )
             }
@@ -410,8 +411,8 @@ private fun TopicBriefingCard(section: BriefingTopicSection) {
 
             if (section.keyStories.isNotEmpty()) {
                 Surface(
-                    color = OneUiCardElevated,
-                    shape = RoundedCornerShape(16.dp),
+                    color = SlateElevated,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(

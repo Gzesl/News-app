@@ -1,5 +1,7 @@
 <resources>
-    <string name="app_name">نبض</string>
+    <string name="app_name">حديث الساعة</string>
+    <string name="app_tagline">أخبارك لحظة بلحظة، بالعربية</string>
+    <string name="live_label">مباشر</string>
     <string name="nav_discover">اكتشف</string>
     <string name="nav_briefing">ملخص اليوم</string>
     <string name="nav_assistant">المساعد الذكي</string>

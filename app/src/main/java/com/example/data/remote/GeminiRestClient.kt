@@ -384,7 +384,7 @@ class GeminiRestClient(
         focusedArticle: ArticleEntity?
     ): Result<String> = withContext(Dispatchers.IO) {
         val systemBuilder = StringBuilder()
-        systemBuilder.appendLine("أنت «نبض»، مساعد إخباري ذكي يتحدث العربية بطلاقة ووضوح ودقة، وبأسلوب تحليلي حديث ومباشر.")
+        systemBuilder.appendLine("أنت مساعد «حديث الساعة»، مساعد إخباري ذكي يتحدث العربية بطلاقة ووضوح ودقة، وبأسلوب تحليلي حديث ومباشر.")
         systemBuilder.appendLine("لديك معرفة كاملة بأخبار اليوم الملتقطة أدناه. استند إليها عند الإجابة عن الأسئلة الإخبارية، واذكر المصادر عند الحاجة. إذا طُلب منك النقاش في موضوع عام، أجب بوضوح وموضوعية.")
         if (focusedArticle != null) {
             systemBuilder.appendLine()

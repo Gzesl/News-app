@@ -10,53 +10,56 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 
-private val NabdhAmoledColorScheme = darkColorScheme(
-    primary = OneUiBlue,
-    onPrimary = TextPrimary,
-    primaryContainer = OneUiBlueContainer,
-    onPrimaryContainer = OneUiBlueBright,
+private val HadeethColorScheme = darkColorScheme(
+    primary = Amber,
+    onPrimary = OnAmber,
+    primaryContainer = AmberContainer,
+    onPrimaryContainer = AmberBright,
     secondary = AiSparkleViolet,
-    onSecondary = TextPrimary,
+    onSecondary = OnAmber,
     secondaryContainer = AiSparkleContainer,
     onSecondaryContainer = TextPrimary,
     tertiary = AiEmerald,
-    onTertiary = AmoledBlack,
+    onTertiary = InkBackground,
     tertiaryContainer = AiEmeraldContainer,
     onTertiaryContainer = AiEmerald,
-    background = AmoledBlack,
+    background = InkBackground,
     onBackground = TextPrimary,
-    surface = OneUiCardDark,
+    surface = SlateSurface,
     onSurface = TextPrimary,
-    surfaceVariant = OneUiCardElevated,
+    surfaceVariant = SlateElevated,
     onSurfaceVariant = TextSecondary,
-    surfaceContainerLowest = AmoledBlack,
-    surfaceContainerLow = OneUiCardDark,
-    surfaceContainer = OneUiCardElevated,
-    surfaceContainerHigh = OneUiPillSurface,
-    outline = OneUiBorderSubtle,
-    outlineVariant = OneUiBorderSubtle,
+    surfaceContainerLowest = InkBackground,
+    surfaceContainerLow = SlateSurface,
+    surfaceContainer = SlateElevated,
+    surfaceContainerHigh = SlatePill,
+    surfaceContainerHighest = SlatePill,
+    outline = Hairline,
+    outlineVariant = Hairline,
     error = ErrorRed,
-    onError = AmoledBlack,
+    onError = InkBackground,
     errorContainer = ErrorRedContainer,
     onErrorContainer = ErrorRed
 )
 
-val NabdhShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(26.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+/** Editorial shapes: tighter corners than the old rounded "One UI" cards. */
+val HadeethShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(10.dp),
+    extraLarge = RoundedCornerShape(10.dp)
 )
 
 @Composable
-fun NabdhTheme(
+fun HadeethTheme(
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(
-            colorScheme = NabdhAmoledColorScheme,
-            typography = NabdhTypography,
-            shapes = NabdhShapes,
+            colorScheme = HadeethColorScheme,
+            typography = HadeethTypography,
+            shapes = HadeethShapes,
             content = content
         )
     }

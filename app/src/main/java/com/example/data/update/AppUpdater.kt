@@ -58,7 +58,7 @@ class AppUpdater(
                 .url(LATEST_RELEASE_URL)
                 .header("Accept", "application/vnd.github+json")
                 .header("X-GitHub-Api-Version", "2022-11-28")
-                .header("User-Agent", "NabdhNews-Updater")
+                .header("User-Agent", "HadeethAlSaa-Updater")
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -90,7 +90,7 @@ class AppUpdater(
 
                 val request = Request.Builder()
                     .url(release.apkBrowserUrl)
-                    .header("User-Agent", "NabdhNews-Updater")
+                    .header("User-Agent", "HadeethAlSaa-Updater")
                     .build()
 
                 client.newCall(request).execute().use { response ->

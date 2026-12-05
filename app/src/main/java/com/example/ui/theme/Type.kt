@@ -16,12 +16,12 @@ val IbmPlexArabicFontFamily = FontFamily(
     Font(R.font.ibm_plex_sans_arabic, FontWeight.Normal)
 )
 
-val NabdhTypography = Typography(
+val HadeethTypography = Typography(
     displaySmall = TextStyle(
         fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 42.sp
+        fontSize = 26.sp,
+        lineHeight = 34.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = CairoFontFamily,

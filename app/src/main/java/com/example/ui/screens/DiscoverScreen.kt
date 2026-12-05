@@ -61,18 +61,19 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.ArticleEntity
 import com.example.ui.NabdhUiState
+import com.example.ui.theme.OnAmber
 import com.example.ui.theme.AiEmerald
 import com.example.ui.theme.AiEmeraldContainer
 import com.example.ui.theme.AiSparkleContainer
 import com.example.ui.theme.AiSparkleViolet
-import com.example.ui.theme.AmoledBlack
-import com.example.ui.theme.OneUiBlue
-import com.example.ui.theme.OneUiBlueBright
-import com.example.ui.theme.OneUiBlueContainer
-import com.example.ui.theme.OneUiBorderSubtle
-import com.example.ui.theme.OneUiCardDark
-import com.example.ui.theme.OneUiCardElevated
-import com.example.ui.theme.OneUiPillSurface
+import com.example.ui.theme.InkBackground
+import com.example.ui.theme.Amber
+import com.example.ui.theme.AmberBright
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.SlateSurface
+import com.example.ui.theme.SlateElevated
+import com.example.ui.theme.SlatePill
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -103,8 +104,8 @@ fun DiscoverScreen(
             PullToRefreshDefaults.Indicator(
                 state = pullState,
                 isRefreshing = uiState.isRefreshing,
-                containerColor = OneUiCardElevated,
-                color = OneUiBlue,
+                containerColor = SlateElevated,
+                color = Amber,
                 modifier = Modifier.align(Alignment.TopCenter)
             )
         }
@@ -137,9 +138,9 @@ fun DiscoverScreen(
                         )
                     }
                     Surface(
-                        color = OneUiCardElevated,
+                        color = SlateElevated,
                         shape = CircleShape,
-                        border = BorderStroke(1.dp, OneUiBorderSubtle)
+                        border = BorderStroke(1.dp, Hairline)
                     ) {
                         IconButton(
                             onClick = onRefresh,
@@ -148,7 +149,7 @@ fun DiscoverScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = stringResource(R.string.refresh_news),
-                                tint = OneUiBlueBright
+                                tint = AmberBright
                             )
                         }
                     }
@@ -159,7 +160,7 @@ fun DiscoverScreen(
                 item(key = "api_key_prompt") {
                     Surface(
                         color = AiSparkleContainer,
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, AiSparkleViolet.copy(alpha = 0.35f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -219,7 +220,7 @@ fun DiscoverScreen(
                 AnimatedVisibility(visible = uiState.feedError != null) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -260,18 +261,18 @@ fun DiscoverScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = OneUiCardDark,
+                                containerColor = SlateSurface,
                                 labelColor = TextSecondary,
-                                selectedContainerColor = OneUiBlueContainer,
-                                selectedLabelColor = OneUiBlueBright
+                                selectedContainerColor = AmberContainer,
+                                selectedLabelColor = AmberBright
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
-                                borderColor = OneUiBorderSubtle,
-                                selectedBorderColor = OneUiBlue
+                                borderColor = Hairline,
+                                selectedBorderColor = Amber
                             ),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(6.dp),
                             modifier = Modifier.testTag("topic_chip_all")
                         )
                     }
@@ -294,7 +295,7 @@ fun DiscoverScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = OneUiCardDark,
+                                containerColor = SlateSurface,
                                 labelColor = TextSecondary,
                                 selectedContainerColor = AiEmeraldContainer,
                                 selectedLabelColor = AiEmerald,
@@ -303,10 +304,10 @@ fun DiscoverScreen(
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = uiState.unreadOnly,
-                                borderColor = OneUiBorderSubtle,
+                                borderColor = Hairline,
                                 selectedBorderColor = AiEmerald
                             ),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(6.dp),
                             modifier = Modifier.testTag("unread_only_chip")
                         )
                     }
@@ -325,18 +326,18 @@ fun DiscoverScreen(
                                 )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = OneUiCardDark,
+                                containerColor = SlateSurface,
                                 labelColor = TextSecondary,
-                                selectedContainerColor = OneUiBlueContainer,
-                                selectedLabelColor = OneUiBlueBright
+                                selectedContainerColor = AmberContainer,
+                                selectedLabelColor = AmberBright
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
-                                borderColor = OneUiBorderSubtle,
-                                selectedBorderColor = OneUiBlue
+                                borderColor = Hairline,
+                                selectedBorderColor = Amber
                             ),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(6.dp),
                             modifier = Modifier.testTag("topic_chip_$topic")
                         )
                     }
@@ -346,9 +347,9 @@ fun DiscoverScreen(
             if (uiState.articles.isEmpty() && !uiState.isRefreshing) {
                 item(key = "empty_state") {
                     Surface(
-                        color = OneUiCardDark,
-                        shape = RoundedCornerShape(26.dp),
-                        border = BorderStroke(1.dp, OneUiBorderSubtle),
+                        color = SlateSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Hairline),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 24.dp)
@@ -364,13 +365,13 @@ fun DiscoverScreen(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(OneUiBlueContainer),
+                                    .background(AmberContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Newspaper,
                                     contentDescription = null,
-                                    tint = OneUiBlueBright,
+                                    tint = AmberBright,
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
@@ -386,8 +387,8 @@ fun DiscoverScreen(
                             )
                             Button(
                                 onClick = onRefresh,
-                                colors = ButtonDefaults.buttonColors(containerColor = OneUiBlue),
-                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = OnAmber),
+                                shape = RoundedCornerShape(6.dp),
                                 modifier = Modifier.testTag("empty_refresh_button")
                             ) {
                                 Text(stringResource(R.string.refresh_news))
@@ -429,11 +430,11 @@ private fun ArticleDiscoverCard(
     val contentAlpha = if (article.isRead) 0.72f else 1f
 
     Surface(
-        color = OneUiCardDark,
-        shape = RoundedCornerShape(24.dp),
+        color = SlateSurface,
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = if (article.isRead) OneUiBorderSubtle.copy(alpha = 0.55f) else OneUiBorderSubtle
+            color = if (article.isRead) Hairline.copy(alpha = 0.55f) else Hairline
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -457,21 +458,21 @@ private fun ArticleDiscoverCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
-                        color = OneUiPillSurface,
-                        shape = RoundedCornerShape(50)
+                        color = SlatePill,
+                        shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
                             text = article.source,
                             style = MaterialTheme.typography.labelMedium,
-                            color = OneUiBlueBright,
+                            color = AmberBright,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                     Surface(
-                        color = OneUiCardElevated,
-                        shape = RoundedCornerShape(50)
+                        color = SlateElevated,
+                        shape = RoundedCornerShape(6.dp)
                     ) {
                         Text(
                             text = article.topic,
@@ -498,7 +499,7 @@ private fun ArticleDiscoverCard(
                     if (article.isRead) {
                         Surface(
                             color = AiEmeraldContainer,
-                            shape = RoundedCornerShape(50)
+                            shape = RoundedCornerShape(6.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -523,7 +524,7 @@ private fun ArticleDiscoverCard(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(OneUiBlue)
+                                .background(Amber)
                         )
                     }
                 }
@@ -563,11 +564,11 @@ private fun ArticleDiscoverCard(
 
             // 2-Bullet Arabic AI Summary Box
             Surface(
-                color = OneUiCardElevated,
-                shape = RoundedCornerShape(18.dp),
+                color = SlateElevated,
+                shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(
                     1.dp,
-                    if (article.hasAiSummary) AiSparkleViolet.copy(alpha = 0.25f) else OneUiBorderSubtle
+                    if (article.hasAiSummary) AiSparkleViolet.copy(alpha = 0.25f) else Hairline
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -658,7 +659,7 @@ private fun ArticleDiscoverCard(
                                     Text(
                                         text = "أضف مفتاح Gemini لتلخيص الخبر تلقائياً ←",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = OneUiBlueBright
+                                        color = AmberBright
                                     )
                                 }
                             }
@@ -675,10 +676,10 @@ private fun ArticleDiscoverCard(
             ) {
                 OutlinedButton(
                     onClick = onReadClick,
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, OneUiBorderSubtle),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, Hairline),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = AmoledBlack,
+                        containerColor = InkBackground,
                         contentColor = TextPrimary
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -690,7 +691,7 @@ private fun ArticleDiscoverCard(
                         imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp),
-                        tint = OneUiBlueBright
+                        tint = AmberBright
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -701,10 +702,10 @@ private fun ArticleDiscoverCard(
 
                 Button(
                     onClick = onAskAiClick,
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(6.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = OneUiBlueContainer,
-                        contentColor = OneUiBlueBright
+                        containerColor = AmberContainer,
+                        contentColor = AmberBright
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
@@ -743,7 +744,7 @@ private fun SummaryBulletRow(text: String) {
                 .size(6.dp)
                 .clip(CircleShape)
                 .background(
-                    Brush.linearGradient(listOf(OneUiBlue, AiSparkleViolet))
+                    Brush.linearGradient(listOf(Amber, AiSparkleViolet))
                 )
         )
         Text(
@@ -780,9 +781,9 @@ private fun OtherSourcesRow(
         shown.forEach { other ->
             Surface(
                 onClick = { onSourceClick(other) },
-                color = OneUiCardElevated,
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, OneUiBorderSubtle)
+                color = SlateElevated,
+                shape = RoundedCornerShape(6.dp),
+                border = BorderStroke(1.dp, Hairline)
             ) {
                 Text(
                     text = other.source,

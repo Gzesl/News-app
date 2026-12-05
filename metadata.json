@@ -1,6 +1,8 @@
 {
-  "name": "نبض",
-  "description": "تطبيق أخبار ذكي بالعربية مستوحى من One UI 7 و Google Discover مع ملخصات فورية بالذكاء الاصطناعي.",
+  "name": "حديث الساعة",
+  "description": "تطبيق أخبار عربي بهوية إذاعية تحريرية: ترجمة فورية للعناوين والملخصات والمقالات إلى العربية، قارئ مقالات داخل التطبيق، دمج الأخبار المكررة، وملخصات بالذكاء الاصطناعي.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

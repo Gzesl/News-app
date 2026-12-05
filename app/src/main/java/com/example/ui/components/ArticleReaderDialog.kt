@@ -54,12 +54,12 @@ import com.example.data.local.ArticleEntity
 import com.example.ui.ReaderContentState
 import com.example.ui.theme.AiSparkleContainer
 import com.example.ui.theme.AiSparkleViolet
-import com.example.ui.theme.AmoledBlack
-import com.example.ui.theme.OneUiBlue
-import com.example.ui.theme.OneUiBlueBright
-import com.example.ui.theme.OneUiBlueContainer
-import com.example.ui.theme.OneUiBorderSubtle
-import com.example.ui.theme.OneUiCardDark
+import com.example.ui.theme.InkBackground
+import com.example.ui.theme.Amber
+import com.example.ui.theme.AmberBright
+import com.example.ui.theme.AmberContainer
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.SlateSurface
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -98,7 +98,7 @@ fun ArticleReaderDialog(
         BackHandler(onBack = onClose)
 
         Surface(
-            color = AmoledBlack,
+            color = InkBackground,
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
@@ -113,7 +113,7 @@ fun ArticleReaderDialog(
                         onAskAi(article)
                     }
                 )
-                HorizontalDivider(color = OneUiBorderSubtle)
+                HorizontalDivider(color = Hairline)
 
                 Column(
                     modifier = Modifier
@@ -153,12 +153,12 @@ fun ArticleReaderDialog(
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    HorizontalDivider(color = OneUiBorderSubtle)
+                    HorizontalDivider(color = Hairline)
 
                     // Secondary action: the original website, only when the user asks for it.
                     OutlinedButton(
                         onClick = openInBrowser,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("reader_open_browser_button")
@@ -189,7 +189,7 @@ private fun ReaderTopBar(
     onClose: () -> Unit,
     onAskAi: () -> Unit
 ) {
-    Surface(color = OneUiCardDark, modifier = Modifier.fillMaxWidth()) {
+    Surface(color = SlateSurface, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -210,7 +210,7 @@ private fun ReaderTopBar(
             Text(
                 text = article.source,
                 style = MaterialTheme.typography.titleSmall,
-                color = OneUiBlueBright,
+                color = AmberBright,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -236,9 +236,9 @@ private fun ReaderHeader(article: ArticleEntity, content: ReaderContentState) {
         ?.takeIf { it.isNotBlank() } ?: article.displayTitle
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(text = article.source, background = OneUiBlueContainer, color = OneUiBlueBright)
+            Pill(text = article.source, background = AmberContainer, color = AmberBright)
             if (article.topic.isNotBlank() && article.topic != article.source) {
-                Pill(text = article.topic, background = OneUiCardDark, color = TextSecondary)
+                Pill(text = article.topic, background = SlateSurface, color = TextSecondary)
             }
         }
         Text(
@@ -269,7 +269,7 @@ private fun Pill(text: String, background: androidx.compose.ui.graphics.Color, c
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
-            .background(background, RoundedCornerShape(50))
+            .background(background, RoundedCornerShape(6.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp)
     )
 }
@@ -282,7 +282,7 @@ private fun ReaderLoading(article: ArticleEntity) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .background(AiSparkleContainer, RoundedCornerShape(14.dp))
+                .background(AiSparkleContainer, RoundedCornerShape(10.dp))
                 .padding(14.dp)
         ) {
             CircularProgressIndicator(
@@ -317,9 +317,9 @@ private fun ReaderFailed(article: ArticleEntity, message: String, onRetry: () ->
             onClick = onRetry,
             modifier = Modifier.testTag("reader_retry_button")
         ) {
-            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = OneUiBlue, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Refresh, contentDescription = null, tint = Amber, modifier = Modifier.size(18.dp))
             Spacer(Modifier.size(6.dp))
-            Text("إعادة المحاولة", color = OneUiBlue)
+            Text("إعادة المحاولة", color = Amber)
         }
     }
 }
@@ -331,7 +331,7 @@ private fun SummaryPreview(article: ArticleEntity) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .background(OneUiCardDark, RoundedCornerShape(14.dp))
+            .background(SlateSurface, RoundedCornerShape(10.dp))
             .padding(14.dp)
     ) {
         Text(
@@ -355,7 +355,7 @@ private fun ReaderNotice(text: String) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .background(OneUiCardDark, RoundedCornerShape(14.dp))
+            .background(SlateSurface, RoundedCornerShape(10.dp))
             .padding(12.dp)
     ) {
         Box(modifier = Modifier.padding(top = 2.dp)) {
