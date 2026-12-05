@@ -262,7 +262,7 @@ fun DiscoverScreen(
             }
 
             item(key = "error_banner") {
-                AnimatedVisibility(visible = uiState.feedError != null) {
+                androidx.compose.animation.AnimatedVisibility(visible = uiState.feedError != null) {
                     Surface(
                         color = MaterialTheme.colorScheme.errorContainer,
                         shape = RoundedCornerShape(10.dp),
