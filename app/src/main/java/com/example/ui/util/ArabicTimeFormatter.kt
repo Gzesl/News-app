@@ -25,14 +25,14 @@ object ArabicTimeFormatter {
             days == 2L -> "منذ يومين"
             days in 3..10 -> "منذ $days أيام"
             else -> {
-                val sdf = SimpleDateFormat("d MMM", Locale("ar"))
+                val sdf = SimpleDateFormat("d MMM", Locale.forLanguageTag("ar"))
                 sdf.format(Date(timestampMillis))
             }
         }
     }
 
     fun formatDateTime(timestampMillis: Long): String {
-        val sdf = SimpleDateFormat("hh:mm a • d MMM", Locale("ar"))
+        val sdf = SimpleDateFormat("hh:mm a • d MMM", Locale.forLanguageTag("ar"))
         return sdf.format(Date(timestampMillis))
     }
 }

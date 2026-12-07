@@ -14,8 +14,8 @@ android {
     targetSdk = 36
     // CI passes -PappVersionCode / -PappVersionName (from github.run_number) so every
     // build has a strictly higher version; local builds use the defaults below.
-    versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 8
-    versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.7"
+    versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 9
+    versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.8"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
