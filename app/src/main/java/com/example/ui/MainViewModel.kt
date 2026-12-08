@@ -40,6 +40,13 @@ enum class MainTab {
 }
 
 /** State of the in-app Arabic reader opened by «قراءة الخبر». */
+/** State of the «ملخص كامل» screen. */
+sealed interface FullSummaryState {
+    data object Loading : FullSummaryState
+    data class Ready(val summary: com.example.data.remote.FullArticleSummary) : FullSummaryState
+    data class Failed(val message: String) : FullSummaryState
+}
+
 sealed interface ReaderContentState {
     data object Loading : ReaderContentState
     data class Ready(val content: ArabicArticle) : ReaderContentState
@@ -149,6 +156,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _readerContent = MutableStateFlow<ReaderContentState>(ReaderContentState.Loading)
     val readerContent: StateFlow<ReaderContentState> = _readerContent.asStateFlow()
     private var readerJob: Job? = null
+
+    private val _summaryArticle = MutableStateFlow<ArticleEntity?>(null)
+    val summaryArticle: StateFlow<ArticleEntity?> = _summaryArticle.asStateFlow()
+    private val _fullSummary = MutableStateFlow<FullSummaryState>(FullSummaryState.Loading)
+    val fullSummary: StateFlow<FullSummaryState> = _fullSummary.asStateFlow()
+    private var summaryJob: Job? = null
     private val _sourceStatus = MutableStateFlow<KeyStatusUi>(KeyStatusUi.Idle)
     private val _testingSourceIds = MutableStateFlow<Set<Long>>(emptySet())
     private val _sourceTestResults = MutableStateFlow<Map<Long, SourceTestUi>>(emptyMap())
@@ -395,6 +408,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 onFailure = { ReaderContentState.Failed(it.message ?: "تعذر تحميل الخبر.") }
             )
         }
+    }
+
+    fun openFullSummary(article: ArticleEntity) {
+        _summaryArticle.value = article
+        loadFullSummary(article.id, forceRefresh = false)
+        viewModelScope.launch { repository.markAsRead(article.id) }
+    }
+
+    fun retryFullSummary() {
+        val article = _summaryArticle.value ?: return
+        loadFullSummary(article.id, forceRefresh = true)
+    }
+
+    private fun loadFullSummary(articleId: String, forceRefresh: Boolean) {
+        summaryJob?.cancel()
+        _fullSummary.value = FullSummaryState.Loading
+        summaryJob = viewModelScope.launch {
+            val result = repository.loadFullSummary(articleId, forceRefresh)
+            if (_summaryArticle.value?.id != articleId) return@launch
+            _fullSummary.value = result.fold(
+                onSuccess = { FullSummaryState.Ready(it) },
+                onFailure = { FullSummaryState.Failed(it.message ?: "تعذر إنشاء الملخص.") }
+            )
+        }
+    }
+
+    fun closeFullSummary() {
+        summaryJob?.cancel()
+        _summaryArticle.value = null
+        _fullSummary.value = FullSummaryState.Loading
+    }
+
+    /** From the summary screen to the full in-app reader of the same story. */
+    fun readFromSummary(article: ArticleEntity) {
+        closeFullSummary()
+        openArticleReader(article)
     }
 
     fun closeArticleReader() {

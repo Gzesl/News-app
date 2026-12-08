@@ -32,6 +32,9 @@ interface ArticleDao {
     @Query("UPDATE articles SET readerContentAr = :content WHERE id = :articleId")
     suspend fun updateReaderContent(articleId: String, content: String)
 
+    @Query("UPDATE articles SET fullSummaryAr = :content WHERE id = :articleId")
+    suspend fun updateFullSummary(articleId: String, content: String)
+
     @Query("SELECT * FROM articles WHERE id = :articleId LIMIT 1")
     suspend fun getArticleById(articleId: String): ArticleEntity?
 

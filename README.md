@@ -26,7 +26,8 @@
 - **عربي أولاً**: ترجمة تلقائية للعناوين غير العربية وللملخصات والمقالات الكاملة إلى عربية طبيعية، مع الاحتفاظ بالعنوان الأصلي بشكل خفيف. تُحفظ الترجمات على الجهاز فيبقى التصفح سريعاً.
 - **قارئ مقالات داخل التطبيق**: زر «قراءة الخبر» يفتح نص الخبر الكامل مرتباً في فقرات عربية، مع زر اختياري «فتح في المتصفح».
 - **دمج الأخبار المكررة**: الخبر نفسه من عدة مصادر يظهر مرة واحدة، مع شارات «تغطية أيضاً من» للمصادر الأخرى.
-- **ملخص ذكي** لكل خبر في نقطتين، و**ملخص اليوم** لأهم أخبار آخر ٢٤ ساعة، و**مساعد ذكي** تسأله عن أي خبر.
+- **ملخص كامل** لأي خبر: عرض شامل منظّم بالعربية (عن الخبر، أبرز النقاط، الأرقام والأسماء، الخلفية، الخلاصة) يغنيك عن قراءة المقال كاملاً، مع **ملخص سريع** في نقطتين على بطاقة كل خبر.
+- **ملخص اليوم** لأهم أخبار آخر ٢٤ ساعة، و**مساعد ذكي** تسأله عن أي خبر.
 - **مواقعك الخاصة**: أضف أي موقع إخباري أو رابط RSS/Atom، والتطبيق يكتشف خلاصته تلقائياً.
 - **تخصيص كامل**: مواضيع مفضلة، كلمات مكتومة، ولغة الأخبار (العربية، الإنجليزية، أو كلتاهما).
 - **تحديث ذاتي**: زر «البحث عن تحديث» وإشعار تلقائي عند صدور إصدار جديد، دون الحاجة إلى متجر.
@@ -63,7 +64,8 @@
 - **Arabic-first**: non-Arabic headlines, summaries and full articles are translated automatically into natural Arabic, and the original headline stays visible in small text. Translations are cached on the device, so scrolling stays fast.
 - **In-app article reader**: "Read story" opens the full article as clean Arabic paragraphs, with an optional "Open in browser" button.
 - **Duplicate merging**: the same story from several outlets is shown once, with "Also covered by" badges for the other sources.
-- **Smart summaries**: a two-point AI summary per story, a daily briefing of the last 24 hours, and an AI assistant you can ask about any story.
+- **Full summary**: a comprehensive, structured Arabic summary of any story (what it is about, key points, figures and names, background, takeaway), so you get the whole picture without opening the article. Each card also shows a quick two-point summary.
+- **Daily briefing and assistant**: a briefing of the last 24 hours, and an AI assistant you can ask about any story.
 - **Your own sources**: add any news website or RSS/Atom feed, and the app discovers its feed automatically.
 - **Personalisation**: favourite topics, muted keywords, and news language (Arabic, English or both).
 - **Self-updating**: a "Check for updates" button and a notification when a new release is published, with no app store needed.

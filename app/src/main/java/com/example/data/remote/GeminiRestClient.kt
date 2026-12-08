@@ -56,6 +56,55 @@ data class ArabicArticle(
     }
 }
 
+/** «ملخص كامل»: a structured Arabic summary of one article (cached as JSON in Room). */
+data class FullArticleSummary(
+    val headline: String,
+    /** What the story is about, in 2–4 sentences. */
+    val overview: String,
+    val keyPoints: List<String>,
+    /** Figures, names, dates and places mentioned in the article. */
+    val keyFacts: List<String>,
+    /** Background that helps understand the story; may be empty. */
+    val context: String,
+    /** Why it matters / what it means for the reader. */
+    val takeaway: String,
+    /** False when only the RSS snippet was available (full text couldn't be fetched). */
+    val isFullText: Boolean = true
+) {
+    val isUsable: Boolean
+        get() = overview.isNotBlank() && keyPoints.isNotEmpty()
+
+    fun toJson(): String = JSONObject().apply {
+        put("headline", headline)
+        put("overview", overview)
+        put("keyPoints", JSONArray(keyPoints))
+        put("keyFacts", JSONArray(keyFacts))
+        put("context", context)
+        put("takeaway", takeaway)
+        put("isFullText", isFullText)
+    }.toString()
+
+    companion object {
+        private fun JSONObject.strings(name: String): List<String> {
+            val arr = optJSONArray(name) ?: return emptyList()
+            return (0 until arr.length()).map { arr.optString(it).trim() }.filter { it.isNotBlank() }
+        }
+
+        fun fromJson(json: String): FullArticleSummary {
+            val obj = JSONObject(json)
+            return FullArticleSummary(
+                headline = obj.optString("headline").trim(),
+                overview = obj.optString("overview").trim(),
+                keyPoints = obj.strings("keyPoints"),
+                keyFacts = obj.strings("keyFacts"),
+                context = obj.optString("context").trim(),
+                takeaway = obj.optString("takeaway").trim(),
+                isFullText = obj.optBoolean("isFullText", true)
+            )
+        }
+    }
+}
+
 data class ChatHistoryTurn(
     val role: String, // "user" or "model"
     val text: String
@@ -72,7 +121,7 @@ class GeminiApiException(
 class GeminiRestClient(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(20, TimeUnit.SECONDS)
         .build(),
     private val settingsProvider: suspend () -> GeminiModelSettings = { GeminiModelSettings() }
@@ -117,7 +166,10 @@ class GeminiRestClient(
         if (articles.isEmpty()) return@withContext Result.success(emptyList())
 
         val promptBuilder = StringBuilder()
-        promptBuilder.appendLine("أنت محرر أخبار عربي محترف. لخّص كل خبر من الأخبار التالية باللغة العربية الفصحى الواضحة والمختصرة في نقطتين دقيقتين ومفيدتين (bullet1 و bullet2). إذا كان الخبر بالإنجليزية فترجم معناه ولخصه بالعربية مباشرة. إذا لم يتوفر مقتطف فاعتمد على العنوان وحده دون اختلاق تفاصيل، ولا تذكر روابط أو عدد النقاط والتعليقات.")
+        promptBuilder.appendLine("أنت محرر أخبار عربي محترف. لخّص كل خبر من الأخبار التالية بالعربية الفصحى الواضحة في نقطتين مفيدتين:")
+        promptBuilder.appendLine("- bullet1: جملة كاملة تشرح ماذا حدث ومن المعني به وأين ومتى إن كان ذلك معروفاً.")
+        promptBuilder.appendLine("- bullet2: جملة كاملة بأهم تفصيل أو رقم أو سبب أو نتيجة، أو بما يعنيه الخبر للقارئ.")
+        promptBuilder.appendLine("لا تكرر العنوان حرفياً، وكل نقطة بين 15 و35 كلمة. إذا كان الخبر بلغة أخرى فترجم معناه ولخصه بالعربية مباشرة. إذا لم يتوفر مقتطف فاعتمد على العنوان وحده دون اختلاق تفاصيل، ولا تذكر روابط أو عدد النقاط والتعليقات.")
         promptBuilder.appendLine("الأخبار:")
         articles.forEach { article ->
             promptBuilder.appendLine("- id: ${article.id}")
@@ -157,7 +209,7 @@ class GeminiRestClient(
                 put("responseMimeType", "application/json")
                 put("responseSchema", schema)
                 put("temperature", 0.3)
-                put("maxOutputTokens", 2048)
+                put("maxOutputTokens", 4096)
             })
         }
 
@@ -359,6 +411,73 @@ class GeminiRestClient(
         callWithFallback(apiKey, jsonRequest(prompt.toString(), schema, 0.3, 8192)).mapCatching { jsonText ->
             val parsed = ArabicArticle.fromJson(jsonText)
             if (parsed.paragraphs.isEmpty()) throw IllegalStateException("لم يُرجع Gemini نصاً للخبر.")
+            parsed
+        }
+    }
+
+    /**
+     * «ملخص كامل»: a comprehensive, structured Arabic summary of one article from its full
+     * text ([articleText]); when that is empty, from [fallbackContext] only, without inventing.
+     */
+    suspend fun summarizeArticleFull(
+        apiKey: String,
+        title: String,
+        source: String,
+        articleText: String,
+        fallbackContext: String
+    ): Result<FullArticleSummary> = withContext(Dispatchers.IO) {
+        val prompt = StringBuilder()
+        prompt.appendLine("أنت محرر صحفي عربي محترف. اكتب ملخصاً عربياً شاملاً وواضحاً لهذا الخبر يغني القارئ عن قراءة المقال كاملاً، بالعربية الفصحى السهلة.")
+        prompt.appendLine("إن كان النص بلغة أخرى فاكتب الملخص بالعربية مباشرة، واكتب أسماء الأعلام كما تُكتب عادة في الصحافة العربية.")
+        prompt.appendLine("اعتمد فقط على المعلومات الواردة أدناه، ولا تضف أي معلومة أو رقم من عندك. تجاهل الإعلانات وروابط «اقرأ أيضاً» ودعوات الاشتراك.")
+        prompt.appendLine("الحقول المطلوبة:")
+        prompt.appendLine("- headline: عنوان عربي دقيق للخبر.")
+        prompt.appendLine("- overview: فقرة من 2 إلى 4 جمل تشرح موضوع الخبر: ماذا حدث، ومن المعني، وأين ومتى.")
+        prompt.appendLine("- keyPoints: من 3 إلى 6 نقاط، كل نقطة جملة كاملة مفهومة وحدها تغطي فكرة رئيسية مختلفة.")
+        prompt.appendLine("- keyFacts: الأرقام والإحصاءات والأسماء والجهات والتواريخ والأماكن المذكورة، كل عنصر سطر قصير مثل «القيمة: 2.5 مليار دولار». اتركها فارغة إن لم يرد شيء منها.")
+        prompt.appendLine("- context: خلفية تساعد على فهم الخبر إن وردت في النص (جملة إلى ثلاث)، أو نص فارغ.")
+        prompt.appendLine("- takeaway: الخلاصة العملية: لماذا يهم هذا الخبر وما الذي يعنيه للقارئ أو ما المتوقع بعده (جملة إلى جملتين).")
+        if (articleText.isBlank()) {
+            prompt.appendLine("تنبيه: تعذر جلب نص المقال، فالمتاح هو العنوان والمقتطف فقط؛ اكتب ما تسمح به هذه المعلومات دون اختلاق، ويجوز أن تكون keyPoints نقطتين أو ثلاثاً.")
+        }
+        prompt.appendLine()
+        prompt.appendLine("المصدر: $source")
+        prompt.appendLine("العنوان الأصلي: $title")
+        if (articleText.isNotBlank()) {
+            prompt.appendLine("نص المقال:")
+            prompt.appendLine(articleText)
+        } else {
+            prompt.appendLine("المعلومات المتاحة:")
+            prompt.appendLine(fallbackContext)
+        }
+
+        val stringList = JSONObject().apply {
+            put("type", "ARRAY")
+            put("items", JSONObject().put("type", "STRING"))
+        }
+        val schema = JSONObject().apply {
+            put("type", "OBJECT")
+            put("properties", JSONObject().apply {
+                put("headline", JSONObject().put("type", "STRING"))
+                put("overview", JSONObject().put("type", "STRING"))
+                put("keyPoints", stringList)
+                put("keyFacts", JSONObject(stringList.toString()))
+                put("context", JSONObject().put("type", "STRING"))
+                put("takeaway", JSONObject().put("type", "STRING"))
+            })
+            put(
+                "required",
+                JSONArray().put("headline").put("overview").put("keyPoints").put("keyFacts").put("context").put("takeaway")
+            )
+            put(
+                "propertyOrdering",
+                JSONArray().put("headline").put("overview").put("keyPoints").put("keyFacts").put("context").put("takeaway")
+            )
+        }
+
+        callWithFallback(apiKey, jsonRequest(prompt.toString(), schema, 0.3, 4096)).mapCatching { jsonText ->
+            val parsed = FullArticleSummary.fromJson(jsonText)
+            if (!parsed.isUsable) throw IllegalStateException("لم يُرجع Gemini ملخصاً للخبر.")
             parsed
         }
     }

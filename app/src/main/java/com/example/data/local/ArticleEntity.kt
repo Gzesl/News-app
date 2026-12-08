@@ -20,7 +20,9 @@ data class ArticleEntity(
     /** Arabic translation of [title] for non-Arabic articles (null until translated). */
     val titleAr: String? = null,
     /** Cached in-app reader content (ArabicArticle JSON), null until first opened. */
-    val readerContentAr: String? = null
+    val readerContentAr: String? = null,
+    /** Cached «ملخص كامل» (FullArticleSummary JSON), null until first requested. */
+    val fullSummaryAr: String? = null
 ) {
     /** The headline to show: the Arabic translation when available. */
     val displayTitle: String

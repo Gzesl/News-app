@@ -72,6 +72,7 @@ import com.example.ui.NabdhUiState
 import com.example.ui.UpdateUiState
 import com.example.ui.UpdateViewModel
 import com.example.ui.components.ArticleReaderDialog
+import com.example.ui.components.FullSummaryDialog
 import com.example.ui.components.UpdateBanner
 import com.example.ui.components.UpdateDialog
 import com.example.ui.components.UpdateLaunchEffect
@@ -221,6 +222,18 @@ fun NabdhApp(
             onClose = { viewModel.closeArticleReader() },
             onRetry = { viewModel.retryArticleReader() },
             onAskAi = { viewModel.askAiAboutArticle(it) }
+        )
+    }
+
+    val summaryArticle by viewModel.summaryArticle.collectAsStateWithLifecycle()
+    summaryArticle?.let { article ->
+        val fullSummary by viewModel.fullSummary.collectAsStateWithLifecycle()
+        FullSummaryDialog(
+            article = article,
+            state = fullSummary,
+            onClose = { viewModel.closeFullSummary() },
+            onRetry = { viewModel.retryFullSummary() },
+            onReadArticle = { viewModel.readFromSummary(it) }
         )
     }
 
@@ -400,6 +413,7 @@ private fun TabContent(
             onToggleUnreadOnly = viewModel::toggleUnreadOnly,
             onReadArticle = viewModel::openArticleReader,
             onSummarizeArticle = viewModel::summarizeArticle,
+            onFullSummary = viewModel::openFullSummary,
             onAskAi = viewModel::askAiAboutArticle,
             onGoToSettings = { viewModel.selectTab(MainTab.INTERESTS) },
             onDismissError = viewModel::dismissFeedError,

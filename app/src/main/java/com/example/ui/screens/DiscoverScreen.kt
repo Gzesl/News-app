@@ -72,6 +72,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.ArticleEntity
 import com.example.ui.NabdhUiState
@@ -102,6 +103,7 @@ fun DiscoverScreen(
     onToggleUnreadOnly: () -> Unit,
     onReadArticle: (ArticleEntity) -> Unit,
     onSummarizeArticle: (ArticleEntity) -> Unit,
+    onFullSummary: (ArticleEntity) -> Unit,
     onAskAi: (ArticleEntity) -> Unit,
     onGoToSettings: () -> Unit,
     onDismissError: () -> Unit,
@@ -460,6 +462,7 @@ fun DiscoverScreen(
                         onReadClick = { onReadArticle(article) },
                         onReadOtherSource = { onReadArticle(it) },
                         onSummarizeClick = { onSummarizeArticle(article) },
+                        onFullSummaryClick = { onFullSummary(article) },
                         onAskAiClick = { onAskAi(article) },
                         onGoToSettings = onGoToSettings
                     )
@@ -479,6 +482,7 @@ private fun ArticleDiscoverCard(
     onReadClick: () -> Unit,
     onReadOtherSource: (ArticleEntity) -> Unit,
     onSummarizeClick: () -> Unit,
+    onFullSummaryClick: () -> Unit,
     onAskAiClick: () -> Unit,
     onGoToSettings: () -> Unit
 ) {
@@ -621,7 +625,7 @@ private fun ArticleDiscoverCard(
                 )
             }
 
-            // 2-Bullet Arabic AI Summary Box
+            // Arabic AI summary box: two quick points, and «ملخص كامل» for the full summary.
             Surface(
                 color = SlateElevated,
                 shape = RoundedCornerShape(10.dp),
@@ -673,7 +677,7 @@ private fun ArticleDiscoverCard(
                                     color = AiSparkleViolet
                                 )
                                 Text(
-                                    text = "جاري تلخيص الخبر في نقطتين...",
+                                    text = "جارٍ تلخيص الخبر…",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
@@ -725,6 +729,10 @@ private fun ArticleDiscoverCard(
                                 }
                             }
                         }
+                    }
+
+                    if (hasApiKey) {
+                        FullSummaryButton(articleId = article.id, onClick = onFullSummaryClick)
                     }
                 }
             }
@@ -793,6 +801,31 @@ private fun ArticleDiscoverCard(
 }
 
 @Composable
+private fun FullSummaryButton(articleId: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, AiSparkleViolet.copy(alpha = 0.4f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = AiSparkleViolet),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("full_summary_btn_$articleId")
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.AutoAwesome,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.full_summary),
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+        )
+    }
+}
+
+@Composable
 private fun SummaryBulletRow(text: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -810,7 +843,7 @@ private fun SummaryBulletRow(text: String) {
         )
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
             color = TextPrimary,
             modifier = Modifier.weight(1f)
         )

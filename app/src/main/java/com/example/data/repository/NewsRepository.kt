@@ -12,6 +12,7 @@ import com.example.data.remote.ArticleContentExtractor
 import com.example.data.remote.ChatHistoryTurn
 import com.example.data.remote.CustomSourceFetcher
 import com.example.data.remote.DailyBriefingDigest
+import com.example.data.remote.FullArticleSummary
 import com.example.data.remote.GeminiModelSettings
 import com.example.data.remote.GeminiRestClient
 import com.example.data.remote.GoogleNewsRssFetcher
@@ -241,6 +242,55 @@ class NewsRepository(
             articleDao.updateArabicTitle(article.id, content.title)
         }
         return Result.success(content)
+    }
+
+    /**
+     * «ملخص كامل»: a comprehensive Arabic summary written from the article's full text (the
+     * cached reader text when available, otherwise extracted from the page). Cached in Room when
+     * built from the full text; a snippet-only summary is shown but not cached.
+     */
+    suspend fun loadFullSummary(articleId: String, forceRefresh: Boolean = false): Result<FullArticleSummary> {
+        val article = articleDao.getArticleById(articleId)
+            ?: return Result.failure(IllegalStateException("لم يعد هذا الخبر متوفراً."))
+
+        if (!forceRefresh) {
+            article.fullSummaryAr?.let { cached ->
+                runCatching { FullArticleSummary.fromJson(cached) }.getOrNull()
+                    ?.takeIf { it.isUsable }
+                    ?.let { return Result.success(it) }
+            }
+        }
+
+        val apiKey = preferences.getGeminiApiKey()
+        if (apiKey.isNullOrBlank()) {
+            return Result.failure(
+                IllegalStateException("أضف مفتاح Gemini API في تبويب «اهتماماتي» لإنشاء ملخص كامل للخبر.")
+            )
+        }
+
+        val cachedReader = article.readerContentAr
+            ?.let { runCatching { ArabicArticle.fromJson(it) }.getOrNull() }
+            ?.takeIf { it.isFullText && it.paragraphs.isNotEmpty() }
+        val extracted = if (cachedReader == null) contentExtractor.extract(article.link) else null
+        val articleText = cachedReader?.paragraphs?.joinToString("\n\n") ?: extracted?.text.orEmpty()
+
+        val fallbackContext = buildString {
+            if (!article.titleAr.isNullOrBlank()) appendLine("العنوان بالعربية: ${article.titleAr}")
+            if (article.displaySnippet.isNotBlank()) appendLine("المقتطف: ${article.displaySnippet}")
+            article.aiSummaryBullet1?.takeIf { it.isNotBlank() }?.let { appendLine("ملخص: $it") }
+            article.aiSummaryBullet2?.takeIf { it.isNotBlank() }?.let { appendLine("ملخص: $it") }
+        }
+        val summary = geminiClient.summarizeArticleFull(
+            apiKey = apiKey,
+            title = extracted?.title?.takeIf { it.isNotBlank() } ?: article.title,
+            source = article.source,
+            articleText = articleText,
+            fallbackContext = fallbackContext
+        ).getOrElse { return Result.failure(it) }
+            .let { it.copy(headline = it.headline.ifBlank { article.displayTitle }, isFullText = articleText.isNotBlank()) }
+
+        if (summary.isFullText) articleDao.updateFullSummary(article.id, summary.toJson())
+        return Result.success(summary)
     }
 
     suspend fun markAsRead(articleId: String) {

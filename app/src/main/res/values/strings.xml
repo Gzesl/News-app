@@ -19,6 +19,7 @@
     <string name="read_article">قراءة الخبر</string>
     <string name="ask_ai_about_story">اسأل الذكاء الاصطناعي عن هذا الخبر</string>
     <string name="ai_summary_label">ملخص ذكي</string>
+    <string name="full_summary">ملخص كامل</string>
     <string name="summarize_with_ai">تلخيص بالذكاء الاصطناعي</string>
     <string name="add_api_key_prompt">أضف مفتاح Gemini المجاني من تبويب «اهتماماتي» لتفعيل الملخصات الذكية</string>
     <string name="go_to_settings">الانتقال للإعدادات</string>
