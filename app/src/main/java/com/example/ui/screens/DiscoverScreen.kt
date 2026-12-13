@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -104,6 +106,7 @@ fun DiscoverScreen(
     onReadArticle: (ArticleEntity) -> Unit,
     onSummarizeArticle: (ArticleEntity) -> Unit,
     onFullSummary: (ArticleEntity) -> Unit,
+    refreshProgress: Float? = null,
     onAskAi: (ArticleEntity) -> Unit,
     onGoToSettings: () -> Unit,
     onDismissError: () -> Unit,
@@ -127,6 +130,19 @@ fun DiscoverScreen(
         sourcesCount = uiState.enabledSourceNames.size,
         onSelect = onSelectFeedMode
     )
+    // Thin, non-blocking progress while sources load; cached news stays readable meanwhile.
+    if (refreshProgress != null) {
+        val animated by animateFloatAsState(targetValue = refreshProgress, label = "refresh_progress")
+        LinearProgressIndicator(
+            progress = { animated },
+            color = Amber,
+            trackColor = SlateElevated,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .testTag("refresh_progress")
+        )
+    }
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,

@@ -14,8 +14,9 @@ import java.util.concurrent.TimeUnit
 
 class GoogleNewsRssFetcher(
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 ) {
@@ -140,7 +141,8 @@ class GoogleNewsRssFetcher(
         return queries
     }
 
-    private fun fetchSingleQuery(query: FeedQuery, fetchedAt: Long): List<ArticleEntity> {
+    /** One feed query; empty on any error. Bounded by the client's call timeout. */
+    internal fun fetchSingleQuery(query: FeedQuery, fetchedAt: Long): List<ArticleEntity> {
         return try {
             val request = Request.Builder()
                 .url(query.url)

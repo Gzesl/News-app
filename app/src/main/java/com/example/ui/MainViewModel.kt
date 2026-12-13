@@ -133,6 +133,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _feedMode = MutableStateFlow(FeedMode.DISCOVER)
     private val _unreadOnly = MutableStateFlow(false)
     private val _isRefreshing = MutableStateFlow(false)
+
+    /** Share of sources fetched during a refresh (0..1), null when idle. */
+    private val _refreshProgress = MutableStateFlow<Float?>(null)
+    val refreshProgress: StateFlow<Float?> = _refreshProgress.asStateFlow()
     private val _summarizingIds = MutableStateFlow<Set<String>>(emptySet())
     private val _feedError = MutableStateFlow<String?>(null)
 
@@ -361,11 +365,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _isRefreshing.value = true
             _feedError.value = null
-            val result = repository.refreshNewsAndSummarize(summarizeNew = true)
-            if (result.isFailure) {
-                _feedError.value = "تعذر تحديث الأخبار الآن. تحقق من الاتصال بالإنترنت."
+            try {
+                // Each source's articles land in Room as soon as it answers, so the list fills in
+                // progressively; Arabic titles and summaries follow for the visible cards only.
+                val result = repository.refreshNews { done, total ->
+                    _refreshProgress.value = if (total == 0) null else done.toFloat() / total
+                }
+                if (result.isFailure) {
+                    _feedError.value = "تعذر تحديث الأخبار الآن. تحقق من الاتصال بالإنترنت."
+                }
+            } finally {
+                _isRefreshing.value = false
+                _refreshProgress.value = null
             }
-            _isRefreshing.value = false
         }
     }
 

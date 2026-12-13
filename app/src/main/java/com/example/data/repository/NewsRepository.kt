@@ -17,12 +17,19 @@ import com.example.data.remote.GeminiModelSettings
 import com.example.data.remote.GeminiRestClient
 import com.example.data.remote.GoogleNewsRssFetcher
 import com.example.data.remote.GoogleNewsRssParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicInteger
 
 data class CachedBriefing(
     val generatedAtMillis: Long,
@@ -80,60 +87,76 @@ class NewsRepository(
     val hasApiKey: Flow<Boolean> = preferences.hasApiKey
     val maskedApiKey: Flow<String?> = preferences.maskedApiKey
 
-    suspend fun refreshNewsAndSummarize(summarizeNew: Boolean = true): Result<Int> {
-        val topics = preferences.favoriteTopics.first()
-        val lang = preferences.preferredLanguage.first()
-        val muted = preferences.mutedKeywords.first()
+    /**
+     * Fetches every topic query and enabled site in parallel (at most [MAX_PARALLEL_FETCHES] at
+     * once, each capped by the HTTP call timeout) and stores each source's articles as soon as
+     * it answers, so the feed (observed from Room) fills in progressively. No AI work happens
+     * here: Arabic titles and summaries are produced afterwards, on demand or for the visible
+     * cards in small background batches.
+     *
+     * [onProgress] receives (finished sources, total sources).
+     */
+    suspend fun refreshNews(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): Result<Int> =
+        withContext(Dispatchers.IO) {
+            val topics = preferences.favoriteTopics.first()
+            val lang = preferences.preferredLanguage.first()
+            val muted = preferences.mutedKeywords.first()
 
-        val sources = customSourceDao.getEnabled()
-        val sourceNames = sources.map { it.name }
+            val sources = customSourceDao.getEnabled()
+            val sourceNames = sources.map { it.name }
 
-        // Drop cached articles of topics/sources the user no longer follows before re-querying.
-        purgeStaleArticles(topics, sourceNames)
+            // Drop cached articles of topics/sources the user no longer follows before re-querying.
+            purgeStaleArticles(topics, sourceNames)
 
-        // Topic queries (general headlines only when there are no topics AND no custom sources).
-        val topicResult = if (topics.isNotEmpty() || sources.isEmpty()) {
-            rssFetcher.fetchFeed(topics, lang)
-        } else {
-            Result.success(emptyList())
-        }
-        val sourceArticles = if (sources.isNotEmpty()) customSourceFetcher.fetchAll(sources, lang) else emptyList()
+            // Topic queries (general headlines only when there are no topics AND no custom sources).
+            val queries = if (topics.isNotEmpty() || sources.isEmpty()) rssFetcher.buildQueries(topics, lang) else emptyList()
+            val total = queries.size + sources.size
+            if (total == 0) return@withContext Result.success(0)
 
-        if (topicResult.isFailure && sourceArticles.isEmpty()) {
-            return Result.failure(topicResult.exceptionOrNull() ?: Exception("تعذر جلب الأخبار"))
-        }
+            val active = activeTopicKeys(topics, sourceNames)
+            val fetchedAt = System.currentTimeMillis()
+            val stored = AtomicInteger(0)
+            val answered = AtomicInteger(0)
+            val finished = AtomicInteger(0)
+            val gate = Semaphore(MAX_PARALLEL_FETCHES)
+            onProgress(0, total)
 
-        val active = activeTopicKeys(topics, sourceNames)
-        val fetched = (topicResult.getOrNull().orEmpty() + sourceArticles)
-            .distinctBy { it.id }
-            .filter { normalizeTopic(it.topic) in active }
-            .filterNot { isMuted(it, muted) }
+            suspend fun store(articles: List<ArticleEntity>) {
+                if (articles.isNotEmpty()) answered.incrementAndGet()
+                val clean = articles
+                    .distinctBy { it.id }
+                    .filter { normalizeTopic(it.topic) in active && !isMuted(it, muted) }
+                if (clean.isNotEmpty()) {
+                    articleDao.insertArticlesIgnoreDuplicates(clean)
+                    stored.addAndGet(clean.size)
+                }
+            }
 
-        if (fetched.isNotEmpty()) {
-            articleDao.insertArticlesIgnoreDuplicates(fetched)
-        }
-
-        val sevenDaysAgo = System.currentTimeMillis() - (7L * 24 * 60 * 60 * 1000)
-        articleDao.pruneOldReadArticles(sevenDaysAgo)
-
-        if (summarizeNew) {
-            val apiKey = preferences.getGeminiApiKey()
-            if (!apiKey.isNullOrBlank()) {
-                val recent = articleDao.getTopArticles(40)
-                // Arabic headlines first, so the feed reads in Arabic right after refreshing.
-                translateTitles(apiKey, recent)
-                val unsummarized = recent.take(20).filter { !it.hasAiSummary && !isMuted(it, muted) }.take(8)
-                if (unsummarized.isNotEmpty()) {
-                    val sumResult = geminiClient.summarizeArticlesBatch(apiKey, unsummarized)
-                    sumResult.getOrNull()?.forEach { res ->
-                        articleDao.updateAiSummary(res.id, res.bullet1, res.bullet2)
+            coroutineScope {
+                queries.forEach { query ->
+                    launch {
+                        gate.withPermit { store(rssFetcher.fetchSingleQuery(query, fetchedAt)) }
+                        onProgress(finished.incrementAndGet(), total)
+                    }
+                }
+                sources.forEach { source ->
+                    launch {
+                        gate.withPermit {
+                            val articles = runCatching { customSourceFetcher.fetchSource(source, lang, fetchedAt) }
+                                .getOrDefault(emptyList())
+                            store(articles)
+                        }
+                        onProgress(finished.incrementAndGet(), total)
                     }
                 }
             }
-        }
 
-        return Result.success(fetched.size)
-    }
+            val sevenDaysAgo = System.currentTimeMillis() - (7L * 24 * 60 * 60 * 1000)
+            articleDao.pruneOldReadArticles(sevenDaysAgo)
+
+            if (answered.get() == 0) Result.failure(Exception("تعذر جلب الأخبار"))
+            else Result.success(stored.get())
+        }
 
     suspend fun summarizeSingleArticle(article: ArticleEntity): Result<Unit> {
         val apiKey = preferences.getGeminiApiKey()
@@ -305,7 +328,7 @@ class NewsRepository(
         val last24h = System.currentTimeMillis() - (24L * 60 * 60 * 1000)
         var recent = articleDao.getArticlesSince(last24h).filterNot { isMuted(it, muted) }
         if (recent.isEmpty()) {
-            refreshNewsAndSummarize(summarizeNew = false)
+            refreshNews()
             recent = articleDao.getArticlesSince(last24h).filterNot { isMuted(it, muted) }
         }
         if (recent.isEmpty()) {
@@ -497,5 +520,7 @@ class NewsRepository(
 
     private companion object {
         const val MAX_TITLE_TRANSLATIONS_PER_REFRESH = 40
+        /** Sources fetched at the same time during a refresh. */
+        const val MAX_PARALLEL_FETCHES = 8
     }
 }

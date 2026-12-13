@@ -405,9 +405,11 @@ private fun TabContent(
     updateViewModel: UpdateViewModel,
     modifier: Modifier = Modifier
 ) {
+    val refreshProgress by viewModel.refreshProgress.collectAsStateWithLifecycle()
     when (uiState.currentTab) {
         MainTab.DISCOVER -> DiscoverScreen(
             uiState = uiState,
+            refreshProgress = refreshProgress,
             onRefresh = viewModel::refreshFeed,
             onSelectTopic = viewModel::selectTopicFilter,
             onToggleUnreadOnly = viewModel::toggleUnreadOnly,
